@@ -58,6 +58,10 @@ export async function allListings() {
   return toListings(await query(`${SELECT} order by l.created_at desc`));
 }
 
+export async function hostListings(hostId) {
+  return toListings(await query(`${SELECT} where l.host_id = $1 order by l.created_at desc`, [hostId]));
+}
+
 const bookable = async () => (await allListings()).filter((l) => l.available);
 const num = (v) => (v === undefined || v === "" ? undefined : Number(v));
 
