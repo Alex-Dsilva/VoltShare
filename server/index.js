@@ -9,6 +9,7 @@ import { allListings, listingsRouter } from "./listings.js";
 import { hostsRouter } from "./hosts.js";
 import { bookingsRouter } from "./bookings.js";
 import { reportsRouter } from "./reports.js";
+import { meRouter } from "./me.js";
 import { calculateDynamicPrice, PRICING_LIMITS } from "./pricingEngine.js";
 import { calculateTaxAndMargin, SAC_CODES } from "./taxEngine.js";
 import { estimateCorridorTrafficAndRevenue, CORRIDOR_WAYPOINTS } from "./trafficEstimator.js";
@@ -32,6 +33,7 @@ app.use(listingsRouter);
 app.use(hostsRouter);
 app.use(bookingsRouter);
 app.use(reportsRouter);
+app.use(meRouter);
 
 // Legal Agreement Documents
 const LEGAL_TEMPLATES = {
