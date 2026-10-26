@@ -10,6 +10,7 @@ import { hostsRouter } from "./hosts.js";
 import { bookingsRouter } from "./bookings.js";
 import { reportsRouter } from "./reports.js";
 import { meRouter } from "./me.js";
+import { uploadsRouter } from "./uploads.js";
 import { calculateDynamicPrice, PRICING_LIMITS } from "./pricingEngine.js";
 import { calculateTaxAndMargin, SAC_CODES } from "./taxEngine.js";
 import { estimateCorridorTrafficAndRevenue, CORRIDOR_WAYPOINTS } from "./trafficEstimator.js";
@@ -34,6 +35,7 @@ app.use(hostsRouter);
 app.use(bookingsRouter);
 app.use(reportsRouter);
 app.use(meRouter);
+app.use(uploadsRouter);
 
 // Legal Agreement Documents
 const LEGAL_TEMPLATES = {
