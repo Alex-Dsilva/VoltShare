@@ -1,0 +1,178 @@
+// Prisma Schema for P2P EV Socket Sharing & Parking Space Marketplace
+// Configured for PostgreSQL with PostGIS extensions
+// Compliant with Indian Legal, Tax (GST/CGST Act 9(5)), and Ministry of Power guidelines
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  extensions = [postgis]
+}
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+enum Role {
+  DRIVER
+  HOST
+  ADMIN
+}
+
+enum ServiceType {
+  CHARGING_ONLY
+  PARKING_ONLY
+  PARKING_AND_CHARGING
+}
+
+enum StationStatus {
+  VERIFIED_WORKING
+  UNVERIFIED
+  POWER_OUTAGE
+  PHANTOM_FLAGGED
+}
+
+enum VerificationBadge {
+  COMMUNITY_VERIFIED  // Verified by >= 2 drivers checking in via QR/GPS in the last 7 days
+  HOST_ACTIVE         // Host completed an in-app ping test within 24 hours
+  UNVERIFIED_PUBLIC   // Scraped or third-party public CPO data with warning banner
+}
+
+enum GstCategory {
+  SAC_9983_ECO        // Platform Convenience Fee under Section 9(5) CGST Act (18%)
+  SAC_998714_CHARGING // Charging Facility Usage Service for Commercial Hosts (18%)
+  UNREGISTERED_MICRO  // Unregistered Host under ₹20 Lakh turnover threshold (Facilitator model)
+}
+
+model User {
+  id                 String          @id @default(uuid())
+  phone              String          @unique
+  email              String?
+  full_name          String
+  role               Role            @default(DRIVER)
+  vahan_verified     Boolean         @default(false) // Vahan database verification for EV ownership
+  vahan_rc_number    String?
+  ev_model           String?         // e.g. "Tata Nexon EV Max", "MG ZS EV", "Ather 450X"
+  gstin              String?         // Commercial host GST identification number
+  is_commercial_host Boolean         @default(false)
+  reward_points      Int             @default(100)   // Green points earned for crowdsourced reporting
+  created_at         DateTime        @default(now())
+  updated_at         DateTime        @updatedAt
+  
+  listings           Listing[]
+  bookings           Booking[]
+  reports            StationReport[]
+  pings              HostPing[]
+}
+
+model Listing {
+  id                   String            @id @default(uuid())
+  host_id              String
+  host                 User              @relation(fields: [host_id], references: [id])
+  title                String
+  location             Unsupported("geometry(Point, 4326)") // PostGIS spatial coordinate (SRID 4326 WGS84)
+  latitude             Float
+  longitude            Float
+  address              String
+  corridor_name        String            // e.g. "NH-275 Bengaluru-Mysuru-Ooty Corridor"
+  highway_milestone_km Float?            // Distance along corridor milestone
+  services_offered     ServiceType
+  
+  // Decoupled Pricing (Paise: 1 INR = 100 Paise)
+  charging_price_per_hr Int             @default(3000) // ₹30.00 / hr
+  parking_price_per_hr  Int             @default(2000) // ₹20.00 / hr
+  
+  // Floor & Ceiling Caps enforced by platform
+  min_price_cap        Int               @default(2000) // ₹20.00 / hr floor
+  max_price_cap        Int               @default(12000) // ₹120.00 / hr ceiling
+  
+  status               StationStatus     @default(UNVERIFIED)
+  verification_badge   VerificationBadge @default(UNVERIFIED_PUBLIC)
+  reliability_score    Float             @default(1.0)   // 0.0 to 1.0 (drops to 0 on 3 consecutive phantom/outage reports)
+  socket_type          String            // e.g., "15A 3-pin AC", "16A Heavy Duty Commando", "Type 2 AC (7.4 kW)", "3.3 kW Smart Socket"
+  has_grounding        Boolean           @default(true)  // Essential for EV safety in rural India
+  voltage_stabilizer   Boolean           @default(false)
+  is_covered_parking   Boolean           @default(false)
+  amenities            String[]          @default(["Restroom", "Drinking Water", "Tea Stall"])
+  
+  last_pinged_at       DateTime?
+  created_at           DateTime          @default(now())
+  updated_at           DateTime          @updatedAt
+  
+  bookings             Booking[]
+  reports              StationReport[]
+  pings                HostPing[]
+
+  @@index([latitude, longitude])
+  @@index([status])
+  @@index([corridor_name])
+}
+
+model Booking {
+  id                   String      @id @default(uuid())
+  driver_id            String
+  driver               User        @relation(fields: [driver_id], references: [id])
+  listing_id           String
+  listing              Listing     @relation(fields: [listing_id], references: [id])
+  service_selected     ServiceType
+  duration_hours       Float
+  
+  // Pricing & Taxation Engine (All in Paise)
+  base_service_paise   Int         // Base charging/parking cost
+  subtotal_paise       Int
+  platform_fee_paise   Int         // 12% - 15% platform commission
+  gateway_fee_paise    Int         // 2% gateway recovery fee
+  gst_platform_paise   Int         // 18% GST on platform convenience fee (SAC 9983)
+  gst_service_paise    Int         // 18% GST on charging facility if commercial host (SAC 998714)
+  gst_paise            Int         // Total GST collected
+  total_amount_paise   Int
+  host_payout_paise    Int         // Guaranteed net payout to host
+  net_platform_margin_paise Int    // Platform fee - gateway fee - server cost floor
+  
+  razorpay_order_id    String      @unique
+  razorpay_payment_id  String?
+  payment_status       String      // PENDING, CAPTURED, SPLIT_COMPLETE, REFUNDED
+  
+  // Legal Compliance & Waivers
+  host_agreement_signed Boolean    @default(true)
+  driver_waiver_signed  Boolean    @default(true)
+  digital_signature_hash String?
+  
+  created_at           DateTime    @default(now())
+  updated_at           DateTime    @updatedAt
+
+  @@index([driver_id])
+  @@index([listing_id])
+}
+
+model StationReport {
+  id                   String        @id @default(uuid())
+  listing_id           String
+  listing              Listing       @relation(fields: [listing_id], references: [id])
+  user_id              String
+  user                 User          @relation(fields: [user_id], references: [id])
+  is_operational       Boolean
+  is_phantom           Boolean       @default(false)
+  report_type          String        // WORKING, OCCUPIED, POWER_CUT, BROKEN_SOCKET, PHANTOM_STATION
+  comment              String?
+  gps_latitude         Float?
+  gps_longitude        Float?
+  reward_points_awarded Int          @default(50)
+  created_at           DateTime      @default(now())
+
+  @@index([listing_id])
+  @@index([created_at])
+}
+
+model HostPing {
+  id                   String        @id @default(uuid())
+  listing_id           String
+  listing              Listing       @relation(fields: [listing_id], references: [id])
+  user_id              String
+  user                 User          @relation(fields: [user_id], references: [id])
+  measured_voltage_volts Float?      @default(230.0)
+  socket_active        Boolean       @default(true)
+  ping_timestamp       DateTime      @default(now())
+
+  @@index([listing_id])
+}
