@@ -2,7 +2,9 @@ import { once } from "node:events";
 
 process.env.NODE_ENV = "test";
 process.env.DEV_AUTH = "1";
-delete process.env.DATABASE_URL;
+// In-memory database unless a real one is named explicitly (see README: running the suite on Postgres).
+if (process.env.TEST_DATABASE_URL) process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
+else delete process.env.DATABASE_URL;
 delete process.env.FIREBASE_PROJECT_ID;
 
 const { app } = await import("../index.js");

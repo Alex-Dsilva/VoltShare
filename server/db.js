@@ -59,7 +59,10 @@ export const query = (sql, params = []) => need().query(sql, params);
 export const tx = (fn) => need().tx(fn);
 
 export async function resetForTests() {
-  // Never wipe a real database, even with NODE_ENV=test.
-  if (process.env.NODE_ENV !== "test" || !need().ephemeral) throw new Error("resetForTests only runs on the in-memory test database");
+  // Never wipe a real database unless it was declared as the test database on purpose.
+  const declaredTestDb = Boolean(process.env.TEST_DATABASE_URL) && process.env.TEST_DATABASE_URL === process.env.DATABASE_URL;
+  if (process.env.NODE_ENV !== "test" || !(need().ephemeral || declaredTestDb)) {
+    throw new Error("resetForTests only runs on the in-memory database or the one named in TEST_DATABASE_URL");
+  }
   await backend.exec("truncate table reports, bookings, listings, users restart identity cascade");
 }

@@ -38,7 +38,7 @@ A Flutter Android app where anyone can rent out an EV-charging socket and/or a p
 Made with the founder:
 - Flutter, Android only. One account is both driver and host.
 - Login: **Google Sign-In via Firebase Auth** (free). Phone OTP dropped because Firebase SMS auth now needs the paid Blaze plan, billed per SMS (Firebase's own pricing page lists phone auth as not available on Spark; the ~$0.07 India rate is from vendor blogs). Google sign-in has no SMS cost.
-- Keep the Node/Express server and move its in-memory arrays to Postgres (Prisma). Postgres on Neon's free plan (1 GB per project, permanent, no card, sleeps after 5 min idle) and photos in Cloudflare R2 (10 GB, 1M writes/month, free egress). Both read from the providers' own pricing pages on 2026-10-26.
+- Keep the Node/Express server and move its in-memory arrays to Postgres (`pg` + `server/schema.sql`; PGlite for tests; see `docs/superpowers/plans/2026-10-26-ampere-backend.md`). Postgres on Neon's free plan (1 GB per project, permanent, no card, sleeps after 5 min idle) and photos in Cloudflare R2 (10 GB, 1M writes/month, free egress). Both read from the providers' own pricing pages on 2026-10-26.
 - Dynamic price guardrails stay: charging ₹20–₹120/hr, parking ₹10–₹80/hr.
 - Service fee is "minor" and starts after ~500 users and hosts.
 - Hosts do KYC once, at onboarding or first withdrawal (see the Host KYC section in §6).
@@ -96,7 +96,7 @@ The founder wants hosts to do KYC one time, at onboarding or at first withdrawal
 
 **Stack:** Flutter (Android) → Express API (existing, extended) → Postgres (free, non-expiring tier) · Firebase Auth (Google) · FCM push (free) · Cloudflare R2 photos · Cloudflare DNS to the server.
 
-**Server changes (`server/`)**: replace in-memory arrays with Prisma; verify the Firebase ID token on every write; bookings with start/end plus overlap check and auto-release 15 min after start if the driver has not checked in (my recommendation; confirm with the founder); keep the reliability-badge, report and ping logic; stop calling the tax engine in the booking path; mask driver phone numbers from hosts.
+**Server changes (`server/`)**: replace in-memory arrays with `pg` + `server/schema.sql`; verify the Firebase ID token on every write; bookings with start/end plus overlap check and auto-release 15 min after start if the driver has not checked in (my recommendation; confirm with the founder); keep the reliability-badge, report and ping logic; stop calling the tax engine in the booking path; mask driver phone numbers from hosts.
 
 **Driver screens:** Google sign-in · map and list with Charging/Parking/Both filter · station card with badge, distance, rates and safety checklist · book a slot · pay by UPI · check-in report (Working / Busy / No electricity / Phantom).
 
@@ -111,7 +111,7 @@ The founder wants hosts to do KYC one time, at onboarding or at first withdrawal
 | Milestone | What | Gate to move on |
 |-----------|------|-----------------|
 | **M0 Foundations** | Accept Android licences; Firebase project + Google sign-in config; Postgres + R2 + free server host + Cloudflare subdomain; decide legal entity and name; start 12-tester recruitment; draft Route declaration; engage a lawyer and CA on §5 rows marked ◐/✖ | Free stack deployed with `/api/health` reachable; tester list started |
-| **M1 Backend** | Prisma schema, auth, listings, slotted bookings, reports, host ping; self-check tests for pricing guardrails and overlap | API passes tests against the real database |
+| **M1 Backend** | SQL schema, auth, listings, slotted bookings, reports, host ping; self-check tests for pricing guardrails and overlap | API passes tests against the real database |
 | **M2 Driver app** | Sign-in, discover, book, UPI pay, report | Pay flow works on 3+ real phones and UPI apps |
 | **M3 Host app** | One-minute listing, bookings, "received", price edit | A new host lists a place in ≤2 min, timed with a real user |
 | **M4 Closed test** | Upload to Play closed track; 12+ testers for 14 days; fix crashes | Crash-free; Data Safety, privacy policy, account deletion and ToS live |

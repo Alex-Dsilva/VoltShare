@@ -4,6 +4,31 @@
 
 ---
 
+## Running the API
+
+The Android app talks to `server/` (Express 4 + Postgres). Design: `docs/superpowers/specs/2026-10-26-ampere-market-ready-plan.md`; plan: `docs/superpowers/plans/2026-10-26-ampere-backend.md`.
+
+**Local, no setup:** `DEV_AUTH=1 npm start` runs on port 5000 with an in-memory database seeded with demo stations (the only place demo stations ever exist). Authenticated calls take a header `x-dev-user: <any name>` instead of a Firebase token. `npm test` runs the suite on the same in-memory database.
+
+**Environment variables**
+
+| Variable | Notes |
+|----------|-------|
+| `NODE_ENV` | `production` on the host. In production the server refuses to start without `DATABASE_URL` and `FIREBASE_PROJECT_ID`, and `DEV_AUTH` is ignored. |
+| `DATABASE_URL` | Neon connection string. |
+| `FIREBASE_PROJECT_ID` | Firebase project that issues the Google sign-in ID tokens the app sends. |
+| `PORT` | Defaults to 5000. |
+| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `R2_PUBLIC_BASE` | Photo uploads. Without them `POST /api/uploads/presign` returns 503. `R2_PUBLIC_BASE` is the bucket's public URL without a trailing slash; host photos must live under it. |
+| `DEV_AUTH` | `1` enables the `x-dev-user` header. Local use only. |
+
+**Free hosting.** Render web service: build `npm ci`, start `node server/index.js`, health check path `/api/health`, plus the variables above. The free plan sleeps after 15 minutes idle (about a minute to wake) and Neon's free plan also sleeps, so the first request after a quiet spell is slow. For your Cloudflare subdomain, add a `CNAME` to the Render service URL and add the same domain as a custom domain on Render; turn the Cloudflare proxy on only after Render shows the domain as verified. In R2, make the bucket publicly readable (an `r2.dev` or custom domain) and set `R2_PUBLIC_BASE` to it.
+
+**Before launch, run the suite against a real Postgres** (the in-memory database serialises everything, so the simultaneous-booking test only proves real row locking on Postgres): create a throwaway Neon branch or database, then `TEST_DATABASE_URL=<its connection string> node --test --test-concurrency=1 "server/test/*.test.js"` (one test file at a time, since they share the database). This wipes that database, so never point it at production data.
+
+The root scripts `test-suite.js` and `bdd-test-suite.js` belong to the old unauthenticated prototype; bookings, onboarding and reports now need a login, so they are expected to fail there.
+
+---
+
 ## 1. Technical Stack for Rural P2P EV Charging
 
 To maintain high reliability, cost-effectiveness, and low bandwidth usage on rural 2G/3G/4G networks, the mapping display is completely decoupled from the routing engine:
