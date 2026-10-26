@@ -62,7 +62,7 @@ export async function hostListings(hostId) {
   return toListings(await query(`${SELECT} where l.host_id = $1 order by l.created_at desc`, [hostId]));
 }
 
-const bookable = async () => (await allListings()).filter((l) => l.available);
+export const availableListings = async () => (await allListings()).filter((l) => l.available);
 const num = (v) => (v === undefined || v === "" ? undefined : Number(v));
 
 export const listingsRouter = Router();
@@ -86,14 +86,14 @@ listingsRouter.get("/api/listings", h(async (req, res) => {
 // Declared before /:id so "compatible" is not read as a listing id.
 listingsRouter.get("/api/listings/compatible", h(async (req, res) => {
   const { vehicleModel = "Ola S1 Pro", vehicleReg = "KA01EV1234", lat = 12.9716, lng = 77.5946, radiusKm = 10.0 } = req.query;
-  res.json(filterStationsBySocketCompatibility(await bookable(), {
+  res.json(filterStationsBySocketCompatibility(await availableListings(), {
     vehicleModel, vehicleReg, centerLat: Number(lat), centerLng: Number(lng), radiusKm: Number(radiusKm),
   }));
 }));
 
 listingsRouter.post("/api/listings/compatible", h(async (req, res) => {
   const { vehicleModel = "Ola S1 Pro", vehicleReg = "KA01EV1234", centerLat = 12.9716, centerLng = 77.5946, radiusKm = 10.0 } = req.body ?? {};
-  res.json(filterStationsBySocketCompatibility(await bookable(), {
+  res.json(filterStationsBySocketCompatibility(await availableListings(), {
     vehicleModel, vehicleReg, centerLat: Number(centerLat), centerLng: Number(centerLng), radiusKm: Number(radiusKm),
   }));
 }));
@@ -111,5 +111,5 @@ listingsRouter.get("/api/listings/:id", h(async (req, res) => {
 listingsRouter.get("/api/listings/:id/backups", h(async (req, res) => {
   const listing = await getListing(req.params.id);
   if (!listing) return res.status(404).json({ error: "not_found" });
-  res.json(findOperationalBackups(listing, await bookable(), parseFloat(req.query.radiusKm) || 5.0));
+  res.json(findOperationalBackups(listing, await availableListings(), parseFloat(req.query.radiusKm) || 5.0));
 }));

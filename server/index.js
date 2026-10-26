@@ -8,6 +8,7 @@ import { errorHandler, h } from "./http.js";
 import { allListings, listingsRouter } from "./listings.js";
 import { hostsRouter } from "./hosts.js";
 import { bookingsRouter } from "./bookings.js";
+import { reportsRouter } from "./reports.js";
 import { calculateDynamicPrice, PRICING_LIMITS } from "./pricingEngine.js";
 import { calculateTaxAndMargin, SAC_CODES } from "./taxEngine.js";
 import { estimateCorridorTrafficAndRevenue, CORRIDOR_WAYPOINTS } from "./trafficEstimator.js";
@@ -30,6 +31,7 @@ app.get("/api/health", h(async (req, res) => {
 app.use(listingsRouter);
 app.use(hostsRouter);
 app.use(bookingsRouter);
+app.use(reportsRouter);
 
 // Legal Agreement Documents
 const LEGAL_TEMPLATES = {
