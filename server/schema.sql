@@ -1,0 +1,67 @@
+-- Idempotent: safe to run on every start. Ids are text so seed ids like 'lst-blr-01' fit.
+
+create table if not exists users (
+  id text primary key default gen_random_uuid()::text,
+  firebase_uid text unique not null,
+  email text,
+  full_name text,
+  phone text,
+  ev_model text,
+  vehicle_reg text,
+  upi_id text,
+  is_commercial_host boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists listings (
+  id text primary key default gen_random_uuid()::text,
+  host_id text not null references users(id),
+  title text not null,
+  address text not null default '',
+  latitude double precision not null,
+  longitude double precision not null,
+  services_offered text not null
+    check (services_offered in ('CHARGING_ONLY', 'PARKING_ONLY', 'PARKING_AND_CHARGING')),
+  charging_price_per_hr int not null default 0,
+  parking_price_per_hr int not null default 0,
+  socket_type text not null default '16A Heavy Duty',
+  status text not null default 'UNVERIFIED',
+  verification_badge text not null default 'UNVERIFIED_PUBLIC',
+  reliability_score double precision not null default 1.0,
+  photo_url text,
+  available boolean not null default true,
+  last_pinged_at timestamptz,
+  details jsonb not null default '{}',
+  created_at timestamptz not null default now()
+);
+create index if not exists listings_lat_lng_idx on listings (latitude, longitude);
+
+create table if not exists bookings (
+  id text primary key default gen_random_uuid()::text,
+  driver_id text not null references users(id),
+  listing_id text not null references listings(id),
+  service_selected text not null,
+  start_at timestamptz not null,
+  end_at timestamptz not null,
+  duration_hours double precision not null,
+  vehicle_reg text,
+  amount_paise int not null,
+  status text not null default 'CONFIRMED'
+    check (status in ('CONFIRMED', 'CHECKED_IN', 'CANCELLED')),
+  paid_confirmed_at timestamptz,
+  created_at timestamptz not null default now(),
+  check (end_at > start_at)
+);
+create index if not exists bookings_listing_start_idx on bookings (listing_id, start_at);
+
+create table if not exists reports (
+  id text primary key default gen_random_uuid()::text,
+  listing_id text not null references listings(id),
+  user_id text not null references users(id),
+  report_type text not null,
+  is_operational boolean not null,
+  is_phantom boolean not null default false,
+  comment text,
+  created_at timestamptz not null default now()
+);
+create index if not exists reports_listing_created_idx on reports (listing_id, created_at);
