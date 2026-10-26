@@ -115,3 +115,11 @@ test("compatibility search skips hidden and flagged stations", async () => {
   await sql("update listings set status = 'POWER_OUTAGE' where id = $1", [ID]);
   assert.ok(!(await stationIds()).includes(ID), "power outage");
 });
+
+test("public listings do not expose the host's name", async () => {
+  const detail = (await api("GET", `/api/listings/${ID}`)).body;
+  assert.deepEqual(Object.keys(detail.host), ["id"]);
+  const json = JSON.stringify([(await api("GET", "/api/listings")).body, detail]);
+  assert.ok(!json.includes("Arvind"), "seed host name leaked");
+  assert.doesNotMatch(json, /"full_name"\s*:/);
+});

@@ -1,14 +1,14 @@
 import { Router } from "express";
 import { tx } from "./db.js";
 import { requireUser } from "./auth.js";
-import { h } from "./http.js";
+import { h, rateLimit } from "./http.js";
 import { availableListings, getListing } from "./listings.js";
 import { processCrowdsourceReport, REPORT_TYPES } from "./verificationEngine.js";
 import { findOperationalBackups } from "./backupRouter.js";
 
 export const reportsRouter = Router();
 
-reportsRouter.post("/api/reports", requireUser, h(async (req, res) => {
+reportsRouter.post("/api/reports", requireUser, rateLimit("reports", 60, 3_600_000), h(async (req, res) => {
   const { listingId, reportType, comment } = req.body ?? {};
   const bad = (message) => res.status(400).json({ error: "invalid_input", message });
   if (typeof listingId !== "string") return bad("listingId is required");

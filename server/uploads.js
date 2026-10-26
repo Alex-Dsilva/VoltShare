@@ -3,7 +3,7 @@ import { Router } from "express";
 import { S3Client, PutObjectCommand, ListObjectsV2Command, DeleteObjectsCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { requireUser } from "./auth.js";
-import { h } from "./http.js";
+import { h, rateLimit } from "./http.js";
 
 const EXTENSIONS = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 const MAX_BYTES = 5_000_000;
@@ -33,7 +33,7 @@ function r2() {
 export const uploadsRouter = Router();
 
 // The app uploads straight to R2 with this URL, so photos never pass through the free server.
-uploadsRouter.post("/api/uploads/presign", requireUser, h(async (req, res) => {
+uploadsRouter.post("/api/uploads/presign", requireUser, rateLimit("presign", 30, 3_600_000), h(async (req, res) => {
   const cfg = r2();
   if (!cfg) return res.status(503).json({ error: "uploads_not_configured" });
   const { content_type: contentType, size } = req.body ?? {};

@@ -18,7 +18,7 @@ The Android app talks to `server/` (Express 4 + Postgres). Design: `docs/superpo
 | `DATABASE_URL` | Neon connection string. |
 | `FIREBASE_PROJECT_ID` | Firebase project that issues the Google sign-in ID tokens the app sends. |
 | `PORT` | Defaults to 5000. |
-| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `R2_PUBLIC_BASE` | Photo uploads. Without them `POST /api/uploads/presign` returns 503. `R2_PUBLIC_BASE` is the bucket's public URL without a trailing slash; host photos must live under it. |
+| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `R2_PUBLIC_BASE` | Photo uploads. Without them `POST /api/uploads/presign` returns 503. `R2_PUBLIC_BASE` is the bucket's public URL without a trailing slash. A listing's `photo_url` must be a photo that user uploaded (`R2_PUBLIC_BASE/uploads/<their user id>/...`), and in production onboarding is refused until R2 is configured. |
 | `DEV_AUTH` | `1` enables the `x-dev-user` header. Local use only. |
 
 **Free hosting.** Render web service: build `npm ci`, start `node server/index.js`, health check path `/api/health`, plus the variables above. The free plan sleeps after 15 minutes idle (about a minute to wake) and Neon's free plan also sleeps, so the first request after a quiet spell is slow. For your Cloudflare subdomain, add a `CNAME` to the Render service URL and add the same domain as a custom domain on Render; turn the Cloudflare proxy on only after Render shows the domain as verified. In R2, make the bucket publicly readable (an `r2.dev` or custom domain) and set `R2_PUBLIC_BASE` to it. Deleting an account also deletes that user's `uploads/<user id>/` photos from R2 (best effort: if the log shows an R2 cleanup error, delete that prefix by hand).

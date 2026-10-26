@@ -24,19 +24,22 @@ export function priceError(kind, paise) {
     : `${kind} price must be a whole number of paise between ${minPaise} and ${maxPaise} per hour`;
 }
 
-export function photoUrlError(url) {
-  const base = process.env.R2_PUBLIC_BASE;
+// With R2 configured the photo must be one this user uploaded (uploads/<user id>/...), so nobody can point a
+// listing at another host's photo or an arbitrary external image. Without R2 only non-production runs accept any https URL.
+export function photoUrlError(url, userId) {
+  const base = process.env.R2_PUBLIC_BASE?.replace(/\/$/, "");
+  if (!base && process.env.NODE_ENV === "production") return "photo uploads are not configured on this server";
   const ok =
     typeof url === "string" &&
     url.length <= 500 &&
     /^https:\/\/\S+$/.test(url) &&
-    (!base || url.startsWith(`${base.replace(/\/$/, "")}/`));
-  return ok ? null : `photo_url must be an https URL${base ? ` under ${base}` : ""}`;
+    (!base || url.startsWith(`${base}/uploads/${userId}/`));
+  return ok ? null : base ? `photo_url must be a photo you uploaded: ${base}/uploads/<your id>/...` : "photo_url must be an https URL";
 }
 
 const text = (v, max) => typeof v === "string" && v.trim().length >= 1 && v.trim().length <= max;
 
-export function validateListingInput(b) {
+export function validateListingInput(b, userId) {
   if (!b || typeof b !== "object" || Array.isArray(b)) return { ok: false, error: "body must be a JSON object" };
   const fail = (error) => ({ ok: false, error });
 
@@ -64,7 +67,7 @@ export function validateListingInput(b) {
 
   const socket = b.socket_type ?? "16A Heavy Duty";
   if (!text(socket, 40)) return fail("socket_type must be at most 40 characters");
-  const photoError = photoUrlError(b.photo_url);
+  const photoError = photoUrlError(b.photo_url, userId);
   if (photoError) return fail(photoError);
   if (!isUpiId(b.upi_id)) return fail("upi_id must look like name@bank");
   if (b.phone !== undefined && !(typeof b.phone === "string" && /^\d{10}$/.test(b.phone))) return fail("phone must be 10 digits");

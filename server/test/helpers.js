@@ -35,6 +35,10 @@ export async function api(method, path, { user, body } = {}) {
   return { status: res.status, body: parsed };
 }
 
-export const reset = () => db.resetForTests();
+const { resetRateLimits } = await import("../http.js");
+export const reset = async () => {
+  resetRateLimits();
+  await db.resetForTests();
+};
 export const sql = db.query;
 export const seedForTest = seed;

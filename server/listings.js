@@ -6,12 +6,12 @@ import { calculateHaversineDistanceKm, findOperationalBackups } from "./backupRo
 import { filterStationsBySocketCompatibility } from "./vahanEngine.js";
 
 const SERVICE_TYPES = ["CHARGING_ONLY", "PARKING_ONLY", "PARKING_AND_CHARGING"];
-const SELECT = "select l.*, u.full_name as host_full_name from listings l join users u on u.id = l.host_id";
+const SELECT = "select l.* from listings l";
 
-// Public shape: typed columns win over free-form details; the host is exposed as id + name only.
+// Public shape: typed columns win over free-form details; the host is exposed as an id only (the shop is the title).
 function rowToListing(row, reports = []) {
-  const { details, host_id, host_full_name, ...cols } = row;
-  const listing = { ...details, ...cols, host: { id: host_id, full_name: host_full_name } };
+  const { details, host_id, ...cols } = row;
+  const listing = { ...details, ...cols, host: { id: host_id } };
   const pings = row.last_pinged_at ? [{ listing_id: row.id, ping_timestamp: row.last_pinged_at }] : [];
   listing.verification_badge = computeVerificationBadge(listing, reports, pings);
   return listing;

@@ -119,7 +119,7 @@ test("the host confirms payment once; nobody else can", async () => {
   assert.ok(first.body.booking.paid_confirmed_at);
   const second = await api("POST", `/api/bookings/${b.id}/paid`, { user: "host1" });
   assert.equal(second.body.booking.paid_confirmed_at, first.body.booking.paid_confirmed_at);
-  await api("POST", `/api/bookings/${b.id}/cancel`, { user: "d1" });
+  await api("POST", `/api/bookings/${b.id}/cancel`, { user: "host1" }); // only the host may cancel once paid
   assert.equal((await api("POST", `/api/bookings/${b.id}/paid`, { user: "host1" })).status, 409);
 });
 
@@ -196,4 +196,29 @@ test("offline and flagged stations cannot be booked", async () => {
   assert.equal(offline.body.error, "listing_unavailable");
   await sql("update listings set available = true, status = 'PHANTOM_FLAGGED' where id = $1", [l.id]);
   assert.equal((await book("d1", l.id)).status, 409);
+});
+
+test("start_at must carry a timezone offset", async () => {
+  const l = await makeListing();
+  const iso = inMinutes(3 * 24 * 60); // days ahead, so a timezone shift on the server cannot turn it into a past time
+  assert.equal((await book("d1", l.id, { start_at: iso.slice(0, 19) })).status, 400, "a time with no offset would be read in the server's timezone");
+  assert.equal((await book("d1", l.id, { start_at: iso.replace("Z", "+00:00") })).status, 201, "an explicit offset is fine");
+});
+
+test("a station hidden for low reliability cannot be booked by id", async () => {
+  const l = await makeListing();
+  await sql("update listings set reliability_score = 0.2 where id = $1", [l.id]);
+  const res = await book("d1", l.id);
+  assert.equal(res.status, 409);
+  assert.equal(res.body.error, "listing_unavailable");
+});
+
+test("a driver cannot cancel after the host confirmed payment, but the host can", async () => {
+  const l = await makeListing();
+  const b = (await book("d1", l.id)).body.booking;
+  await api("POST", `/api/bookings/${b.id}/paid`, { user: "host1" });
+  const refused = await api("POST", `/api/bookings/${b.id}/cancel`, { user: "d1" });
+  assert.equal(refused.status, 409);
+  assert.equal(refused.body.error, "cannot_cancel");
+  assert.equal((await api("POST", `/api/bookings/${b.id}/cancel`, { user: "host1" })).status, 200);
 });

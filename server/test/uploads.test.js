@@ -91,3 +91,11 @@ test("an uploaded photo's public_url is accepted by onboarding, other hosts are 
   assert.equal((await api("POST", "/api/hosts/onboard", { user: "host1", body: listing(public_url) })).status, 201);
   assert.equal((await api("POST", "/api/hosts/onboard", { user: "host1", body: listing("https://evil.example.com/a.jpg") })).status, 400);
 });
+
+test("presign is rate limited per user", async () => {
+  for (let i = 0; i < 30; i++) assert.equal((await presign({ content_type: "image/jpeg", size: 1 }, "spammer")).status, 200);
+  const res = await presign({ content_type: "image/jpeg", size: 1 }, "spammer");
+  assert.equal(res.status, 429);
+  assert.equal(res.body.error, "rate_limited");
+  assert.equal((await presign({ content_type: "image/jpeg", size: 1 }, "someone-else")).status, 200);
+});

@@ -43,6 +43,13 @@ meRouter.put("/api/me", requireUser, h(async (req, res) => {
 meRouter.delete("/api/me", requireUser, h(async (req, res) => {
   const id = req.user.id;
   await tx(async (q) => {
+    // Listings first: that takes their row locks, so a booking made at the same moment either finishes before
+    // the cancel below (and is cancelled with the rest) or waits and sees the listing offline.
+    await q(
+      `update listings set available = false, title = 'Removed listing', address = '', latitude = 0, longitude = 0,
+         photo_url = null, details = '{}' where host_id = $1`,
+      [id],
+    );
     await q(
       `update bookings set status = 'CANCELLED'
        where status = 'CONFIRMED' and end_at > now()
@@ -51,11 +58,6 @@ meRouter.delete("/api/me", requireUser, h(async (req, res) => {
     );
     await q("update bookings set vehicle_reg = null where driver_id = $1", [id]);
     await q("update reports set comment = null where user_id = $1", [id]);
-    await q(
-      `update listings set available = false, title = 'Removed listing', address = '', latitude = 0, longitude = 0,
-         photo_url = null, details = '{}' where host_id = $1`,
-      [id],
-    );
     await q(
       `update users set full_name = 'Deleted user', email = null, phone = null, ev_model = null, vehicle_reg = null,
          upi_id = null, firebase_uid = 'deleted:' || id where id = $1`,

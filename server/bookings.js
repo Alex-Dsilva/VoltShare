@@ -50,8 +50,10 @@ bookingsRouter.post("/api/bookings", requireUser, h(async (req, res) => {
   const bad = (message) => res.status(400).json({ error: "invalid_input", message });
   if (typeof b.listingId !== "string") return bad("listingId is required");
   if (!SERVICES.includes(b.service_selected)) return bad(`service_selected must be one of ${SERVICES.join(", ")}`);
-  const start = typeof b.start_at === "string" ? new Date(b.start_at) : null;
-  if (!start || Number.isNaN(start.getTime())) return bad("start_at must be an ISO date-time");
+  // An offset is required: without one the server would read the time in its own timezone (UTC on the host).
+  const hasOffset = typeof b.start_at === "string" && /(Z|[+-]\d{2}:?\d{2})$/i.test(b.start_at);
+  const start = hasOffset ? new Date(b.start_at) : null;
+  if (!start || Number.isNaN(start.getTime())) return bad("start_at must be an ISO date-time with a timezone offset, e.g. 2026-10-27T10:00:00+05:30");
   const now = Date.now();
   if (start.getTime() < now - 5 * 60_000 || start.getTime() > now + 14 * 86_400_000) return bad("start_at must be within the next 14 days");
   const hours = b.duration_hours;
@@ -66,7 +68,7 @@ bookingsRouter.post("/api/bookings", requireUser, h(async (req, res) => {
       await q("select id from users where id = $1 for update", [req.user.id]);
       const [l] = await q("select * from listings where id = $1 for update", [b.listingId]);
       if (!l) throw new Reject(404, "not_found");
-      if (!l.available || ["POWER_OUTAGE", "PHANTOM_FLAGGED"].includes(l.status)) throw new Reject(409, "listing_unavailable");
+      if (!l.available || l.reliability_score < 0.35 || ["POWER_OUTAGE", "PHANTOM_FLAGGED"].includes(l.status)) throw new Reject(409, "listing_unavailable");
       if (l.host_id === req.user.id) throw new Reject(409, "own_listing");
 
       const charging = b.service_selected === "PARKING_ONLY" ? 0 : l.charging_price_per_hr;
@@ -119,10 +121,12 @@ bookingsRouter.post("/api/bookings/:id/check-in", requireUser, h(async (req, res
 
 bookingsRouter.post("/api/bookings/:id/cancel", requireUser, h(async (req, res) => {
   const [part] = await query(
-    "select b.id, b.driver_id from bookings b join listings l on l.id = b.listing_id where b.id = $1 and (b.driver_id = $2 or l.host_id = $2)",
+    "select b.id, b.driver_id, b.paid_confirmed_at from bookings b join listings l on l.id = b.listing_id where b.id = $1 and (b.driver_id = $2 or l.host_id = $2)",
     [req.params.id, req.user.id],
   );
   if (!part) return res.status(404).json({ error: "not_found" });
+  // Once the host has confirmed payment only the host may cancel, so a driver cannot undo a paid booking.
+  if (part.driver_id === req.user.id && part.paid_confirmed_at) return res.status(409).json({ error: "cannot_cancel" });
   const done = await query(`update bookings b set status = 'CANCELLED' where b.id = $1 and ${EFFECTIVE} = 'CONFIRMED' returning b.id`, [part.id]);
   if (!done.length) return res.status(409).json({ error: "cannot_cancel" });
   const [view] = await query(`${DRIVER_VIEW} where b.id = $1`, [part.id]);

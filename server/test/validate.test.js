@@ -74,13 +74,30 @@ test("rejects bad title, UPI id, phone, photo URL and service", () => {
   assert.match(error({ services_offered: "TELEPORT" }), /services_offered/i);
 });
 
-test("photo must live under R2_PUBLIC_BASE when configured", () => {
+test("photo must be the caller's own upload under R2_PUBLIC_BASE", () => {
   process.env.R2_PUBLIC_BASE = "https://cdn.ampere.example";
+  const check = (photo_url) => validateListingInput(valid({ photo_url }), "u1");
   try {
-    assert.match(error({ photo_url: "https://evil.example.com/a.jpg" }), /photo/i);
-    assert.equal(validateListingInput(valid({ photo_url: "https://cdn.ampere.example/uploads/u/a.jpg" })).ok, true);
+    assert.equal(check("https://cdn.ampere.example/uploads/u1/a.jpg").ok, true);
+    for (const bad of ["https://evil.example.com/a.jpg", "https://cdn.ampere.example/uploads/u2/a.jpg", "https://cdn.ampere.example/other/u1/a.jpg"]) {
+      const r = check(bad);
+      assert.equal(r.ok, false, bad);
+      assert.match(r.error, /photo/i);
+    }
   } finally {
     delete process.env.R2_PUBLIC_BASE;
+  }
+});
+
+test("without R2_PUBLIC_BASE photos are refused in production", () => {
+  const before = process.env.NODE_ENV;
+  process.env.NODE_ENV = "production";
+  try {
+    const r = validateListingInput(valid(), "u1");
+    assert.equal(r.ok, false);
+    assert.match(r.error, /photo/i);
+  } finally {
+    process.env.NODE_ENV = before;
   }
 });
 

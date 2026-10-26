@@ -7,6 +7,8 @@ import { validateListingInput, priceError, photoUrlError, offersCharging, offers
 
 export const hostsRouter = Router();
 
+const MAX_LISTINGS_PER_HOST = 10;
+
 const invalid = (res, message) => res.status(400).json({ error: "invalid_input", message });
 const notFound = (res) => res.status(404).json({ error: "not_found" });
 
@@ -16,8 +18,10 @@ async function ownListing(id, userId) {
 }
 
 hostsRouter.post("/api/hosts/onboard", requireUser, h(async (req, res) => {
-  const v = validateListingInput(req.body);
+  const v = validateListingInput(req.body, req.user.id);
   if (!v.ok) return invalid(res, v.error);
+  const [{ n }] = await query("select count(*)::int n from listings where host_id = $1", [req.user.id]);
+  if (n >= MAX_LISTINGS_PER_HOST) return res.status(409).json({ error: "too_many_listings" });
   const x = v.value;
   const details = { landmark: x.landmark, attest_connection: true, attest_safety: true, attested_at: new Date().toISOString() };
   const id = await tx(async (q) => {
@@ -61,7 +65,7 @@ hostsRouter.patch("/api/hosts/listings/:id", requireUser, h(async (req, res) => 
     set(col, b[col]);
   }
   if ("photo_url" in b) {
-    const e = photoUrlError(b.photo_url);
+    const e = photoUrlError(b.photo_url, req.user.id);
     if (e) return invalid(res, e);
     set("photo_url", b.photo_url);
   }

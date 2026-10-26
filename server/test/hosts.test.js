@@ -133,3 +133,13 @@ test("a host-created listing does not break compatibility search", async () => {
   assert.equal(res.status, 200);
   assert.ok(res.body.compatibleStations.length >= 1);
 });
+
+test("a host cannot create more than 10 listings", async () => {
+  for (let i = 0; i < 10; i++) {
+    assert.equal((await api("POST", "/api/hosts/onboard", { user: "host1", body: body({ title: `Place ${i}` }) })).status, 201);
+  }
+  const res = await api("POST", "/api/hosts/onboard", { user: "host1", body: body() });
+  assert.equal(res.status, 409);
+  assert.equal(res.body.error, "too_many_listings");
+  assert.equal((await api("POST", "/api/hosts/onboard", { user: "host2", body: body() })).status, 201);
+});
