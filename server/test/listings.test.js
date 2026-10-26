@@ -104,3 +104,14 @@ test("compatible search still works", async () => {
   assert.equal((await api("GET", "/api/listings/compatible")).status, 200);
   assert.equal((await api("POST", "/api/listings/compatible", { body: {} })).status, 200);
 });
+
+test("compatibility search skips hidden and flagged stations", async () => {
+  const stationIds = async () => (await api("GET", "/api/listings/compatible")).body.compatibleStations.map((s) => s.id);
+  assert.ok((await stationIds()).includes(ID), "control: offered while healthy");
+  await sql("update listings set reliability_score = 0.2 where id = $1", [ID]);
+  assert.ok(!(await stationIds()).includes(ID), "hidden by reliability");
+  await sql("update listings set reliability_score = 0.98, status = 'PHANTOM_FLAGGED' where id = $1", [ID]);
+  assert.ok(!(await stationIds()).includes(ID), "phantom flagged");
+  await sql("update listings set status = 'POWER_OUTAGE' where id = $1", [ID]);
+  assert.ok(!(await stationIds()).includes(ID), "power outage");
+});

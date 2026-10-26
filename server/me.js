@@ -3,6 +3,7 @@ import { query, tx } from "./db.js";
 import { requireUser } from "./auth.js";
 import { h } from "./http.js";
 import { isUpiId, isVehicleReg, normalizeVehicleReg } from "./validate.js";
+import { deleteUserUploads } from "./uploads.js";
 
 export const meRouter = Router();
 
@@ -61,5 +62,6 @@ meRouter.delete("/api/me", requireUser, h(async (req, res) => {
       [id],
     );
   });
+  await deleteUserUploads(id);
   res.status(204).end();
 }));

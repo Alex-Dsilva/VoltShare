@@ -95,3 +95,43 @@ test("bad reports are rejected", async () => {
   assert.equal((await api("POST", "/api/reports", { body: { listingId: l.id, reportType: "WORKING" } })).status, 401);
   assert.equal((await sql("select count(*)::int n from reports"))[0].n, 0);
 });
+
+const backdate = (hours) => sql("update reports set created_at = created_at - make_interval(hours => $1::int)", [hours]);
+
+test("one account's repeated reports do not keep lowering the score", async () => {
+  const l = await makeListing();
+  for (let i = 0; i < 3; i++) {
+    assert.equal((await report("griefer", l.id)).status, 201);
+    await backdate(13);
+  }
+  assert.deepEqual(await state(l.id), { status: "UNVERIFIED", reliability_score: 0.75 });
+  assert.ok((await listedIds()).includes(l.id));
+});
+
+test("one account's repeated working reports do not keep raising the score", async () => {
+  const l = await makeListing();
+  await sql("update listings set reliability_score = 0.5 where id = $1", [l.id]);
+  await report("friend", l.id, "WORKING");
+  await backdate(13);
+  assert.equal((await report("friend", l.id, "WORKING")).status, 201);
+  assert.equal((await state(l.id)).reliability_score, 0.7);
+});
+
+test("an account's report counts for the score again after 7 days", async () => {
+  const l = await makeListing();
+  await report("a", l.id);
+  await backdate(8 * 24);
+  await report("a", l.id);
+  assert.equal((await state(l.id)).reliability_score, 0.5);
+});
+
+test("one account's repeated check-ins do not earn the community badge", async () => {
+  const l = await makeListing();
+  await report("a", l.id, "WORKING");
+  await backdate(13);
+  await report("a", l.id, "WORKING");
+  const badge = async () => (await api("GET", `/api/listings/${l.id}`)).body.verification_badge;
+  assert.notEqual(await badge(), "COMMUNITY_VERIFIED");
+  await report("b", l.id, "WORKING");
+  assert.equal(await badge(), "COMMUNITY_VERIFIED");
+});

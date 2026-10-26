@@ -66,3 +66,16 @@ test("resetForTests refuses outside test", async () => {
     process.env.NODE_ENV = "test";
   }
 });
+
+test("outside tests the in-memory database needs DEV_AUTH=1", async () => {
+  process.env.NODE_ENV = "staging";
+  delete process.env.DEV_AUTH;
+  try {
+    await assert.rejects(init(), /DATABASE_URL/);
+    process.env.DEV_AUTH = "1";
+    await init(); // an explicit local dev run is still allowed
+  } finally {
+    process.env.NODE_ENV = "test";
+    delete process.env.DEV_AUTH;
+  }
+});

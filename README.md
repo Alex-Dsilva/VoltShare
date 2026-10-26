@@ -8,7 +8,7 @@
 
 The Android app talks to `server/` (Express 4 + Postgres). Design: `docs/superpowers/specs/2026-10-26-ampere-market-ready-plan.md`; plan: `docs/superpowers/plans/2026-10-26-ampere-backend.md`.
 
-**Local, no setup:** `DEV_AUTH=1 npm start` runs on port 5000 with an in-memory database seeded with demo stations (the only place demo stations ever exist). Authenticated calls take a header `x-dev-user: <any name>` instead of a Firebase token. `npm test` runs the suite on the same in-memory database.
+**Local, no setup:** `DEV_AUTH=1 npm start` runs on port 5000 with an in-memory database seeded with demo stations (the only place demo stations ever exist). Authenticated calls take a header `x-dev-user: <any name>` instead of a Firebase token. `npm test` runs the suite on the same in-memory database. Without `DEV_AUTH=1` the server refuses to start unless `DATABASE_URL` is set (it never silently falls back to the demo database), and `DEV_AUTH=1` cannot be combined with `FIREBASE_PROJECT_ID`.
 
 **Environment variables**
 
@@ -21,7 +21,7 @@ The Android app talks to `server/` (Express 4 + Postgres). Design: `docs/superpo
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `R2_PUBLIC_BASE` | Photo uploads. Without them `POST /api/uploads/presign` returns 503. `R2_PUBLIC_BASE` is the bucket's public URL without a trailing slash; host photos must live under it. |
 | `DEV_AUTH` | `1` enables the `x-dev-user` header. Local use only. |
 
-**Free hosting.** Render web service: build `npm ci`, start `node server/index.js`, health check path `/api/health`, plus the variables above. The free plan sleeps after 15 minutes idle (about a minute to wake) and Neon's free plan also sleeps, so the first request after a quiet spell is slow. For your Cloudflare subdomain, add a `CNAME` to the Render service URL and add the same domain as a custom domain on Render; turn the Cloudflare proxy on only after Render shows the domain as verified. In R2, make the bucket publicly readable (an `r2.dev` or custom domain) and set `R2_PUBLIC_BASE` to it.
+**Free hosting.** Render web service: build `npm ci`, start `node server/index.js`, health check path `/api/health`, plus the variables above. The free plan sleeps after 15 minutes idle (about a minute to wake) and Neon's free plan also sleeps, so the first request after a quiet spell is slow. For your Cloudflare subdomain, add a `CNAME` to the Render service URL and add the same domain as a custom domain on Render; turn the Cloudflare proxy on only after Render shows the domain as verified. In R2, make the bucket publicly readable (an `r2.dev` or custom domain) and set `R2_PUBLIC_BASE` to it. Deleting an account also deletes that user's `uploads/<user id>/` photos from R2 (best effort: if the log shows an R2 cleanup error, delete that prefix by hand).
 
 **Before launch, run the suite against a real Postgres** (the in-memory database serialises everything, so the simultaneous-booking test only proves real row locking on Postgres): create a throwaway Neon branch or database, then `TEST_DATABASE_URL=<its connection string> node --test --test-concurrency=1 "server/test/*.test.js"` (one test file at a time, since they share the database). This wipes that database, so never point it at production data.
 

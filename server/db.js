@@ -10,7 +10,10 @@ let backend;
 async function open() {
   if (process.env.DATABASE_URL) {
     // Neon wakes from autosuspend, so the first connection can be slow.
-    const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 5, connectionTimeoutMillis: 15000 });
+    // idleTimeoutMillis sits below Neon's ~5 min suspend so idle clients are retired before the server drops them.
+    const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 5, connectionTimeoutMillis: 15000, idleTimeoutMillis: 30000 });
+    // Neon closes idle connections; without a listener that 'error' event would crash the whole process.
+    pool.on("error", (err) => console.error("idle database client error:", err.message));
     return {
       ephemeral: false,
       exec: (sql) => pool.query(sql),
@@ -47,8 +50,11 @@ const need = () => {
 };
 
 export async function init() {
-  if (process.env.NODE_ENV === "production" && !process.env.DATABASE_URL) {
-    throw new Error("DATABASE_URL is required in production");
+  // The throwaway in-memory database is for tests and an explicit local run only, so a host that forgot
+  // DATABASE_URL (or NODE_ENV) fails loudly instead of quietly serving demo stations that vanish on restart.
+  const inMemoryAllowed = process.env.NODE_ENV === "test" || (process.env.DEV_AUTH === "1" && process.env.NODE_ENV !== "production");
+  if (!process.env.DATABASE_URL && !inMemoryAllowed) {
+    throw new Error("DATABASE_URL is required (DEV_AUTH=1 allows a throwaway in-memory database for local runs only)");
   }
   backend ??= await open();
   await backend.exec(schema);

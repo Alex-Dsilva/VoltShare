@@ -109,10 +109,21 @@ test("assertAuthConfig throws in production without FIREBASE_PROJECT_ID only", (
   process.env.NODE_ENV = "production";
   try {
     assert.throws(assertAuthConfig, /FIREBASE_PROJECT_ID/);
+    delete process.env.DEV_AUTH; // a Firebase project and DEV_AUTH may not be combined
     process.env.FIREBASE_PROJECT_ID = "p";
     assert.doesNotThrow(assertAuthConfig);
   } finally {
     process.env.NODE_ENV = "test";
+    process.env.DEV_AUTH = "1";
+    delete process.env.FIREBASE_PROJECT_ID;
+  }
+});
+
+test("assertAuthConfig refuses DEV_AUTH together with a Firebase project", () => {
+  process.env.FIREBASE_PROJECT_ID = "p";
+  try {
+    assert.throws(assertAuthConfig, /DEV_AUTH/);
+  } finally {
     delete process.env.FIREBASE_PROJECT_ID;
   }
 });

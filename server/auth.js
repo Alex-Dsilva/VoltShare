@@ -27,6 +27,9 @@ const currentVerifier = () => {
 };
 
 export function assertAuthConfig() {
+  if (process.env.DEV_AUTH === "1" && process.env.FIREBASE_PROJECT_ID) {
+    throw new Error("DEV_AUTH=1 must not be combined with FIREBASE_PROJECT_ID: dev auth lets anyone act as any user");
+  }
   if (process.env.NODE_ENV === "production" && !process.env.FIREBASE_PROJECT_ID) {
     throw new Error("FIREBASE_PROJECT_ID is required in production");
   }

@@ -5,7 +5,7 @@ import { init, isEphemeral, query } from "./db.js";
 import { seed } from "./seed.js";
 import { assertAuthConfig } from "./auth.js";
 import { errorHandler, h } from "./http.js";
-import { allListings, listingsRouter } from "./listings.js";
+import { availableListings, listingsRouter } from "./listings.js";
 import { hostsRouter } from "./hosts.js";
 import { bookingsRouter } from "./bookings.js";
 import { reportsRouter } from "./reports.js";
@@ -236,7 +236,7 @@ app.post("/api/route/safe-trip", async (req, res) => {
       currentRangeKm: Number(currentRangeKm),
       totalDistanceKm: Number(totalDistanceKm),
       evModelKey,
-      allStations: await allListings(),
+      allStations: await availableListings(),
     });
     res.json(safeTripPlan);
   } catch (err) {

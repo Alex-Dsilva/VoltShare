@@ -19,11 +19,13 @@ reportsRouter.post("/api/reports", requireUser, h(async (req, res) => {
     const [listing] = await q("select id, host_id, status, reliability_score from listings where id = $1 for update", [listingId]);
     if (!listing) return { status: 404, body: { error: "not_found" } };
     if (listing.host_id === req.user.id) return { status: 403, body: { error: "own_listing" } };
-    const repeat = await q(
-      "select 1 from reports where listing_id = $1 and user_id = $2 and created_at > now() - interval '12 hours' limit 1",
+    const [prior] = await q(
+      `select created_at > now() - interval '12 hours' as too_soon from reports
+       where listing_id = $1 and user_id = $2 and created_at > now() - interval '7 days'
+       order by created_at desc limit 1`,
       [listing.id, req.user.id],
     );
-    if (repeat.length) return { status: 409, body: { error: "already_reported" } };
+    if (prior?.too_soon) return { status: 409, body: { error: "already_reported" } };
 
     // The engine's "3 consecutive reports" must mean 3 different people, so it sees only each
     // other user's latest report; this reporter's own older reports never count twice.
@@ -40,7 +42,13 @@ reportsRouter.post("/api/reports", requireUser, h(async (req, res) => {
       is_phantom: reportType === REPORT_TYPES.PHANTOM_STATION,
       created_at: new Date().toISOString(),
     };
-    const evaluation = processCrowdsourceReport(listing, history, newReport);
+    const evaluated = processCrowdsourceReport(listing, history, newReport);
+    // A person's repeat within 7 days is stored but must not move the score, or one account could grind a
+    // station down (or up). Only a flag built from 3 different people still applies.
+    const counts = !prior || evaluated.consecutiveFailures;
+    const evaluation = counts
+      ? evaluated
+      : { ...evaluated, updatedReliability: listing.reliability_score, updatedStatus: listing.status };
 
     const [saved] = await q(
       `insert into reports(listing_id, user_id, report_type, is_operational, is_phantom, comment)

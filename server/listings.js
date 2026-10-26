@@ -19,9 +19,11 @@ function rowToListing(row, reports = []) {
 
 async function toListings(rows) {
   if (!rows.length) return [];
+  // Latest report per person, so one account's repeated check-ins never look like several drivers.
   const recent = await query(
-    `select listing_id, is_operational, is_phantom, created_at from reports
-     where listing_id = any($1) and created_at > now() - interval '7 days'`,
+    `select distinct on (listing_id, user_id) listing_id, is_operational, is_phantom, created_at from reports
+     where listing_id = any($1) and created_at > now() - interval '7 days'
+     order by listing_id, user_id, created_at desc`,
     [rows.map((r) => r.id)],
   );
   return rows.map((row) => rowToListing(row, recent.filter((r) => r.listing_id === row.id)));
@@ -62,7 +64,10 @@ export async function hostListings(hostId) {
   return toListings(await query(`${SELECT} where l.host_id = $1 order by l.created_at desc`, [hostId]));
 }
 
-export const availableListings = async () => (await allListings()).filter((l) => l.available);
+// Stations a driver can be sent to: online, and not hidden or flagged as unreliable.
+const UNBOOKABLE_STATUSES = ["POWER_OUTAGE", "PHANTOM_FLAGGED"];
+export const availableListings = async () =>
+  (await allListings()).filter((l) => l.available && l.reliability_score >= 0.35 && !UNBOOKABLE_STATUSES.includes(l.status));
 const num = (v) => (v === undefined || v === "" ? undefined : Number(v));
 
 export const listingsRouter = Router();
