@@ -9,6 +9,7 @@ import '../util/badge_style.dart';
 import '../util/errors.dart';
 import '../util/report_labels.dart';
 import 'booking_sheet.dart';
+import 'report_sheet.dart';
 import 'station_card.dart';
 
 /// One place: photo, trust signals, recent reports, and the Book button.
@@ -62,6 +63,11 @@ class _StationScreenState extends State<StationScreen> {
 
   bool get _bookable =>
       _listing.available && _listing.reliabilityScore >= 0.35 && !const ['POWER_OUTAGE', 'PHANTOM_FLAGGED'].contains(_listing.status);
+
+  Future<void> _report() async {
+    final sent = await showReportSheet(context, api: widget.api, listing: _listing);
+    if (sent) await _load(); // show the new report and the updated reliability
+  }
 
   void _openBooking() {
     showModalBottomSheet<void>(
@@ -136,6 +142,14 @@ class _StationScreenState extends State<StationScreen> {
                 if (_own) ...[
                   const SizedBox(height: 12),
                   const Text(Strings.yourOwnPlace),
+                ] else ...[
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    key: const Key('report-button'),
+                    onPressed: _report,
+                    icon: const Icon(Icons.flag_outlined),
+                    label: const Text(Strings.reportButton),
+                  ),
                 ],
               ],
             ),

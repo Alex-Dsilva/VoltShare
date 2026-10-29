@@ -26,6 +26,9 @@ class Strings {
   static const reportPowerCut = 'No electricity';
   static const reportBrokenSocket = 'Broken socket';
   static const reportPhantom = 'Phantom location';
+  static const reportButton = 'Report this place';
+  static const reportPrompt = 'What did you find at this place?';
+  static const reportThanks = 'Thanks! Your report helps other drivers.';
 
   // Booking
   static const serviceBoth = 'Charging + parking';

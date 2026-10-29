@@ -73,6 +73,18 @@ void main() {
     expect(find.text(Strings.yourOwnPlace), findsOneWidget);
   });
 
+  testWidgets('a driver can report a place, the host cannot report their own', (tester) async {
+    await _pump(tester, FakeBackend());
+    await tester.tap(find.byKey(const Key('report-button')));
+    await tester.pumpAndSettle();
+    expect(find.text(Strings.reportPrompt), findsOneWidget);
+  });
+
+  testWidgets('the host has no Report button on their own place', (tester) async {
+    await _pump(tester, FakeBackend(), json: listingJson('l1', 'Mine', hostId: 'u1'));
+    expect(find.byKey(const Key('report-button')), findsNothing);
+  });
+
   testWidgets('a place that is not taking bookings disables Book', (tester) async {
     final json = {...listingJson('l1', 'Closed'), 'available': false};
     await _pump(tester, FakeBackend(), json: json);
