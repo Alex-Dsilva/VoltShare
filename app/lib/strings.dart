@@ -7,6 +7,28 @@ class Strings {
   static const signInWithGoogle = 'Continue with Google';
   static const continueAsDev = 'Continue as developer';
 
+  // Navigation
+  static const tabExplore = 'Explore';
+  static const tabBookings = 'Bookings';
+  static const tabHost = 'Host';
+  static const tabProfile = 'Profile';
+  static const comingSoon = 'Coming soon';
+
+  // Explore
+  static const filterBoth = 'Both';
+  static const filterCharging = 'Charging';
+  static const filterParking = 'Parking';
+  static const showMap = 'Show map';
+  static const showList = 'Show list';
+  static const retry = 'Try again';
+  static const emptyStations = 'No stations found nearby.';
+  static const locationHint =
+      'Location is off, so we’re showing stations near Bengaluru. Turn on location to see stations near you.';
+  static String chargingRate(String amount) => '$amount/hr charging';
+  static String parkingRate(String amount) => '$amount/hr parking';
+  static String kmAway(double km) => '${km.toStringAsFixed(1)} km away';
+  static String reliablePercent(int percent) => '$percent% reliable';
+
   // Error messages (see util/errors.dart)
   static const errGeneric = 'Something went wrong. Please try again.';
   static const errOffline = 'Can’t reach AmpPark. Check your connection and try again.';

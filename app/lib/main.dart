@@ -7,6 +7,7 @@ import 'auth/auth_service.dart';
 import 'auth/dev_auth_service.dart';
 import 'auth/firebase_auth_service.dart';
 import 'config.dart';
+import 'util/location.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -18,5 +19,10 @@ Future<void> main() async {
     await Firebase.initializeApp();
     auth = FirebaseAuthService(serverClientId: config.googleServerClientId);
   }
-  runApp(AmpParkApp(config: config, auth: auth, api: ApiClient(baseUrl: config.apiBase, auth: auth)));
+  runApp(AmpParkApp(
+    config: config,
+    auth: auth,
+    api: ApiClient(baseUrl: config.apiBase, auth: auth),
+    location: GeolocatorLocationService(),
+  ));
 }

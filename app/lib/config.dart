@@ -1,5 +1,8 @@
 import 'package:flutter/foundation.dart';
 
+/// The Android application id. PLACEHOLDER until the founder chooses the real one (release task).
+const appPackageName = 'com.example.amppark';
+
 /// Build-time settings from `--dart-define=API_BASE=...`, `--dart-define=AUTH=dev|firebase` and
 /// `--dart-define=GOOGLE_SERVER_CLIENT_ID=...` (the Firebase "web client" id, needed for Google Sign-In on Android).
 /// A release build can never run with the dev auth stub or a plain-http API.

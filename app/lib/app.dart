@@ -4,15 +4,18 @@ import 'api/api_client.dart';
 import 'auth/auth_service.dart';
 import 'auth/session.dart';
 import 'config.dart';
+import 'screens/home_shell.dart';
 import 'screens/sign_in.dart';
 import 'strings.dart';
+import 'util/location.dart';
 
 class AmpParkApp extends StatefulWidget {
-  const AmpParkApp({super.key, required this.config, required this.auth, required this.api});
+  const AmpParkApp({super.key, required this.config, required this.auth, required this.api, required this.location});
 
   final AppConfig config;
   final AuthService auth;
   final ApiClient api;
+  final LocationService location;
 
   @override
   State<AmpParkApp> createState() => _AmpParkAppState();
@@ -43,7 +46,7 @@ class _AmpParkAppState extends State<AmpParkApp> {
       home: ListenableBuilder(
         listenable: _session,
         builder: (context, _) => _session.signedIn
-            ? const Scaffold(key: Key('home-shell'), body: Center(child: Text(Strings.appName)))
+            ? HomeShell(key: const Key('home-shell'), api: widget.api, location: widget.location)
             : SignInScreen(auth: widget.auth, showDevSignIn: widget.config.devAuth, notice: _session.notice),
       ),
     );
