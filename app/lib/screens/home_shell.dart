@@ -5,18 +5,30 @@ import '../api/models.dart';
 import '../auth/session.dart';
 import '../strings.dart';
 import '../util/location.dart';
+import '../util/photo_upload.dart';
 import '../util/platform_actions.dart';
 import 'bookings.dart';
 import 'explore.dart';
+import 'host_home.dart';
+import 'host_onboarding.dart';
 import 'station.dart';
 
 /// The signed-in app: four tabs sharing one API client.
 class HomeShell extends StatefulWidget {
-  const HomeShell({super.key, required this.api, required this.location, required this.session});
+  const HomeShell({
+    super.key,
+    required this.api,
+    required this.location,
+    required this.session,
+    this.pickPhoto = pickPhotoFromCamera,
+    this.pinPicker = mapPinPicker,
+  });
 
   final ApiClient api;
   final Session session;
   final LocationService location;
+  final Future<PickedPhoto?> Function() pickPhoto;
+  final PinPicker pinPicker;
 
   @override
   State<HomeShell> createState() => _HomeShellState();
@@ -25,16 +37,19 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int _index = 0;
   final _bookingsRefresh = ValueNotifier<int>(0);
+  final _hostRefresh = ValueNotifier<int>(0);
 
   @override
   void dispose() {
     _bookingsRefresh.dispose();
+    _hostRefresh.dispose();
     super.dispose();
   }
 
   void _goTo(int index) {
     setState(() => _index = index);
     if (index == 1) _bookingsRefresh.value++; // show the latest bookings and payment state
+    if (index == 2) _hostRefresh.value++; // show new bookings on the host's places
   }
 
   void _open(Listing listing) {
@@ -62,7 +77,13 @@ class _HomeShellState extends State<HomeShell> {
         children: [
           ExploreScreen(api: widget.api, location: widget.location, onOpen: _open),
           BookingsScreen(api: widget.api, launch: launchExternal, copy: copyToClipboard, refresh: _bookingsRefresh),
-          const _Soon(Strings.tabHost),
+          HostHomeScreen(
+            api: widget.api,
+            location: widget.location,
+            pickPhoto: widget.pickPhoto,
+            pinPicker: widget.pinPicker,
+            refresh: _hostRefresh,
+          ),
           const _Soon(Strings.tabProfile),
         ],
       ),

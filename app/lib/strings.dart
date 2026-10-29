@@ -72,6 +72,24 @@ class Strings {
   static const statusNoShow = 'No-show';
   static const statusCancelled = 'Cancelled';
 
+  // Host home
+  static const hostTitle = 'Your places';
+  static const earningsReceived = 'Received today';
+  static const earningsWaiting = 'Waiting for payment';
+  static const availableNow = 'Available now';
+  static const pingNow = 'Ping now';
+  static String lastChecked(String when) => 'Last checked: $when';
+  static const neverChecked = 'Never checked';
+  static const editPrices = 'Edit prices';
+  static const savePrices = 'Save';
+  static const cancelAction = 'Cancel';
+  static const markReceived = 'Mark received';
+  static const received = 'Received';
+  static const hostBookingsTitle = 'Bookings on your places';
+  static const noHostBookings = 'No bookings yet.';
+  static String vehicleLine(String reg) => 'Vehicle: $reg';
+  static const listAnotherPlace = 'List another place';
+
   // Host onboarding
   static const onboardTitle = 'List your place';
   static String stepOf(int n, int total, String name) => 'Step $n of $total · $name';

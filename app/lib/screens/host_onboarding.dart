@@ -8,6 +8,7 @@ import '../config.dart';
 import '../strings.dart';
 import '../util/errors.dart';
 import '../util/location.dart';
+import '../util/money.dart';
 import '../util/photo_upload.dart';
 import '../util/validators.dart';
 
@@ -130,8 +131,6 @@ class _HostOnboardingScreenState extends State<HostOnboardingScreen> {
     return rupees == null ? null : (rupees * 100).round();
   }
 
-  static String _rupeesText(int paise) => paise % 100 == 0 ? '${paise ~/ 100}' : (paise / 100).toStringAsFixed(2);
-
   String? get _chargingError {
     if (!_service.offersCharging) return null;
     final p = _paise(_charging.text);
@@ -198,7 +197,7 @@ class _HostOnboardingScreenState extends State<HostOnboardingScreen> {
     try {
       final base = (_paise(_charging.text) ?? 4000).clamp(2000, 12000).toInt();
       final quote = await widget.api.priceQuote(baseRatePaise: base, when: DateTime.now());
-      if (mounted) setState(() => _charging.text = _rupeesText(quote.paise.clamp(2000, 12000).toInt()));
+      if (mounted) setState(() => _charging.text = rupeesInput(quote.paise.clamp(2000, 12000).toInt()));
     } on Object catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(errorText(e))));
     } finally {

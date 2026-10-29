@@ -29,15 +29,27 @@ void main() {
 
   testWidgets('the tabs switch', (tester) async {
     final auth = FakeAuthService()..setSignedIn(true);
-    final api = apiWith(
-      (r) async => r.url.path == '/api/me' ? jsonResponse(profileJson) : jsonResponse({'count': 0, 'listings': []}),
-      auth,
-    );
+    final api = apiWith((r) async {
+      switch (r.url.path) {
+        case '/api/me':
+          return jsonResponse(profileJson);
+        case '/api/hosts/listings':
+          return jsonResponse({'listings': [listingJson('l1', 'Sri Ganesh Dhaba', hostId: 'u1')]});
+        case '/api/hosts/bookings':
+        case '/api/bookings/mine':
+          return jsonResponse({'bookings': []});
+        default:
+          return jsonResponse({'count': 0, 'listings': []});
+      }
+    }, auth);
     await tester.pumpWidget(AmpParkApp(config: _config, auth: auth, api: api, location: FakeLocation()));
     await tester.pumpAndSettle();
     await tester.tap(find.text(Strings.tabHost));
     await tester.pumpAndSettle();
-    expect(find.text('${Strings.tabHost} · ${Strings.comingSoon}'), findsOneWidget);
+    expect(find.text(Strings.hostTitle), findsOneWidget);
+    await tester.tap(find.text(Strings.tabBookings));
+    await tester.pumpAndSettle();
+    expect(find.text(Strings.bookingsTitle), findsOneWidget);
   });
 
   testWidgets('an expired session returns to sign-in with the notice', (tester) async {
