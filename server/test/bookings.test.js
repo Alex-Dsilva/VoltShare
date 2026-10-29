@@ -222,3 +222,54 @@ test("a driver cannot cancel after the host confirmed payment, but the host can"
   assert.equal(refused.body.error, "cannot_cancel");
   assert.equal((await api("POST", `/api/bookings/${b.id}/cancel`, { user: "host1" })).status, 200);
 });
+
+const overnight = (user, listingId, o = {}) =>
+  api("POST", "/api/bookings", {
+    user,
+    body: { listingId, service_selected: "OVERNIGHT", start_at: inMinutes(180), duration_hours: 10, vehicle_reg: "KA01EV1234", ...o },
+  });
+
+test("an overnight pass costs the flat price whatever the hours", async () => {
+  const l = await makeListing({ overnight_price_per_night: 25000 });
+  const ten = await overnight("d1", l.id);
+  assert.equal(ten.status, 201);
+  assert.equal(ten.body.booking.amount_paise, 25000);
+  assert.equal(ten.body.booking.service_selected, "OVERNIGHT");
+  assert.equal((await overnight("d2", l.id, { start_at: inMinutes(1200), duration_hours: 8 })).body.booking.amount_paise, 25000);
+  assert.equal((await overnight("d3", l.id, { start_at: inMinutes(2400), duration_hours: 12 })).body.booking.amount_paise, 25000);
+});
+
+test("an overnight pass is 8 to 12 hours", async () => {
+  const l = await makeListing({ overnight_price_per_night: 25000 });
+  for (const duration_hours of [7.5, 12.5, 1, 24]) {
+    const res = await overnight("d1", l.id, { duration_hours });
+    assert.equal(res.status, 400, String(duration_hours));
+    assert.equal(res.body.error, "invalid_input");
+  }
+});
+
+test("a place without the pass answers service_not_offered", async () => {
+  const l = await makeListing();
+  const res = await overnight("d1", l.id);
+  assert.equal(res.status, 400);
+  assert.equal(res.body.error, "service_not_offered");
+});
+
+test("an overnight booking blocks the slot like any other", async () => {
+  const l = await makeListing({ overnight_price_per_night: 25000 });
+  const t0 = Date.now() + 180 * 60_000;
+  const at = (minutes) => new Date(t0 + minutes * 60_000).toISOString();
+  assert.equal((await overnight("d1", l.id, { start_at: at(0), duration_hours: 10 })).status, 201);
+  const clash = await book("d2", l.id, { start_at: at(60) });
+  assert.equal(clash.status, 409);
+  assert.equal(clash.body.error, "slot_taken");
+  assert.equal((await book("d2", l.id, { start_at: at(600) })).status, 201, "free again when the night ends");
+});
+
+test("a driver's overnight pass is shown with the pass price in their bookings", async () => {
+  const l = await makeListing({ overnight_price_per_night: 25000 });
+  await overnight("d1", l.id);
+  const [mine] = (await api("GET", "/api/bookings/mine", { user: "d1" })).body.bookings;
+  assert.equal(mine.service_selected, "OVERNIGHT");
+  assert.equal(mine.payment.amount_paise, 25000);
+});

@@ -143,3 +143,40 @@ test("a host cannot create more than 10 listings", async () => {
   assert.equal(res.body.error, "too_many_listings");
   assert.equal((await api("POST", "/api/hosts/onboard", { user: "host2", body: body() })).status, 201);
 });
+
+test("a place offering both services can list an overnight pass", async () => {
+  const listing = await onboard("host1", { overnight_price_per_night: 25000 });
+  assert.equal(listing.overnight_price_per_night, 25000);
+  const plain = await onboard("host2");
+  assert.equal(plain.overnight_price_per_night, 0);
+});
+
+test("the overnight pass is refused outside its limits and for places that do not offer both", async () => {
+  for (const o of [{ overnight_price_per_night: 14999 }, { overnight_price_per_night: 30001 }, { services_offered: "PARKING_ONLY", overnight_price_per_night: 25000 }]) {
+    const res = await api("POST", "/api/hosts/onboard", { user: "host1", body: body(o) });
+    assert.equal(res.status, 400, JSON.stringify(o));
+    assert.equal(res.body.error, "invalid_input");
+  }
+});
+
+test("a host can set, change and switch off the overnight pass", async () => {
+  const { id } = await onboard("host1");
+  const patch = (b) => api("PATCH", `/api/hosts/listings/${id}`, { user: "host1", body: b });
+  assert.equal((await patch({ overnight_price_per_night: 20000 })).body.listing.overnight_price_per_night, 20000);
+  assert.equal((await patch({ overnight_price_per_night: 14999 })).status, 400);
+  assert.equal((await patch({ overnight_price_per_night: 30001 })).status, 400);
+  assert.equal((await patch({ overnight_price_per_night: 0 })).body.listing.overnight_price_per_night, 0);
+});
+
+test("a charging-only or parking-only place cannot set an overnight pass", async () => {
+  const { id } = await onboard("host1", { services_offered: "PARKING_ONLY" });
+  const res = await api("PATCH", `/api/hosts/listings/${id}`, { user: "host1", body: { overnight_price_per_night: 25000 } });
+  assert.equal(res.status, 400);
+});
+
+test("a parking-only place can list without the electricity-connection attestation", async () => {
+  const { attest_connection, ...rest } = body({ services_offered: "PARKING_ONLY" });
+  const res = await api("POST", "/api/hosts/onboard", { user: "host1", body: rest });
+  assert.equal(res.status, 201);
+  assert.equal(attest_connection, true);
+});

@@ -5,7 +5,8 @@ import { h } from "./http.js";
 import { isVehicleReg, normalizeVehicleReg } from "./validate.js";
 
 // shortcut: a listing is one unit (one socket and one bay) and opening hours are ignored; add per-resource slots and hours if hosts ask for them.
-const SERVICES = ["CHARGING_ONLY", "PARKING_ONLY", "PARKING_AND_CHARGING"];
+// OVERNIGHT is a flat-price pass of 8-12 hours that bundles parking and charging.
+const SERVICES = ["CHARGING_ONLY", "PARKING_ONLY", "PARKING_AND_CHARGING", "OVERNIGHT"];
 const MAX_ACTIVE_PER_DRIVER = 3;
 
 // Status as seen right now. Nothing runs on a timer: a CONFIRMED booking whose driver has not
@@ -58,6 +59,7 @@ bookingsRouter.post("/api/bookings", requireUser, h(async (req, res) => {
   if (start.getTime() < now - 5 * 60_000 || start.getTime() > now + 14 * 86_400_000) return bad("start_at must be within the next 14 days");
   const hours = b.duration_hours;
   if (!(typeof hours === "number" && hours >= 0.5 && hours <= 24)) return bad("duration_hours must be between 0.5 and 24");
+  if (b.service_selected === "OVERNIGHT" && !(hours >= 8 && hours <= 12)) return bad("an overnight pass is 8 to 12 hours");
   if (b.vehicle_reg !== undefined && !(typeof b.vehicle_reg === "string" && isVehicleReg(b.vehicle_reg))) return bad("vehicle_reg is not a valid registration number");
   const vehicleReg = b.vehicle_reg === undefined ? req.user.vehicle_reg : normalizeVehicleReg(b.vehicle_reg);
   const end = new Date(start.getTime() + hours * 3_600_000);
@@ -71,10 +73,15 @@ bookingsRouter.post("/api/bookings", requireUser, h(async (req, res) => {
       if (!l.available || l.reliability_score < 0.35 || ["POWER_OUTAGE", "PHANTOM_FLAGGED"].includes(l.status)) throw new Reject(409, "listing_unavailable");
       if (l.host_id === req.user.id) throw new Reject(409, "own_listing");
 
-      const charging = b.service_selected === "PARKING_ONLY" ? 0 : l.charging_price_per_hr;
-      const parking = b.service_selected === "CHARGING_ONLY" ? 0 : l.parking_price_per_hr;
-      const offered = l.services_offered === "PARKING_AND_CHARGING" || l.services_offered === b.service_selected;
-      if (!offered || charging + parking <= 0) throw new Reject(400, "service_not_offered");
+      // The overnight pass is a flat price; everything else is an hourly rate times the hours.
+      const overnight = b.service_selected === "OVERNIGHT";
+      const charging = overnight || b.service_selected === "PARKING_ONLY" ? 0 : l.charging_price_per_hr;
+      const parking = overnight || b.service_selected === "CHARGING_ONLY" ? 0 : l.parking_price_per_hr;
+      const offered = overnight
+        ? l.overnight_price_per_night > 0
+        : (l.services_offered === "PARKING_AND_CHARGING" || l.services_offered === b.service_selected) && charging + parking > 0;
+      if (!offered) throw new Reject(400, "service_not_offered");
+      const amountPaise = overnight ? l.overnight_price_per_night : Math.round(hours * (charging + parking));
 
       const [{ n }] = await q(`select count(*)::int n from bookings b where b.driver_id = $1 and ${EFFECTIVE} in ${BLOCKING}`, [req.user.id]);
       if (n >= MAX_ACTIVE_PER_DRIVER) throw new Reject(409, "too_many_active");
@@ -88,7 +95,7 @@ bookingsRouter.post("/api/bookings", requireUser, h(async (req, res) => {
       const [row] = await q(
         `insert into bookings(driver_id, listing_id, service_selected, start_at, end_at, duration_hours, vehicle_reg, amount_paise)
          values ($1, $2, $3, $4, $5, $6, $7, $8) returning id`,
-        [req.user.id, l.id, b.service_selected, start.toISOString(), end.toISOString(), hours, vehicleReg, Math.round(hours * (charging + parking))],
+        [req.user.id, l.id, b.service_selected, start.toISOString(), end.toISOString(), hours, vehicleReg, amountPaise],
       );
       return row.id;
     });

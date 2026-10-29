@@ -4,6 +4,7 @@ const SERVICES = ["CHARGING_ONLY", "PARKING_ONLY", "PARKING_AND_CHARGING"];
 export const PRICE_LIMITS = {
   charging: { minPaise: 2000, maxPaise: 12000 },
   parking: { minPaise: 1000, maxPaise: 8000 },
+  overnight: { minPaise: 15000, maxPaise: 30000 }, // flat price of the 8-12 hour overnight pass
 };
 
 export const offersCharging = (services) => services !== "PARKING_ONLY";
@@ -21,7 +22,7 @@ export function priceError(kind, paise) {
   const { minPaise, maxPaise } = PRICE_LIMITS[kind];
   return Number.isInteger(paise) && paise >= minPaise && paise <= maxPaise
     ? null
-    : `${kind} price must be a whole number of paise between ${minPaise} and ${maxPaise} per hour`;
+    : `${kind} price must be a whole number of paise between ${minPaise} and ${maxPaise} per ${kind === "overnight" ? "night" : "hour"}`;
 }
 
 // With R2 configured the photo must be one this user uploaded (uploads/<user id>/...), so nobody can point a
@@ -65,14 +66,24 @@ export function validateListingInput(b, userId) {
     parking = b.parking_price_per_hr;
   }
 
+  // The overnight pass bundles parking and charging, so only a place offering both can sell it.
+  let overnight = 0;
+  if (b.overnight_price_per_night !== undefined && b.overnight_price_per_night !== 0) {
+    if (b.services_offered !== "PARKING_AND_CHARGING") return fail("overnight_price_per_night needs a place that offers both charging and parking");
+    const e = priceError("overnight", b.overnight_price_per_night);
+    if (e) return fail(e);
+    overnight = b.overnight_price_per_night;
+  }
+
   const socket = b.socket_type ?? "16A Heavy Duty";
   if (!text(socket, 40)) return fail("socket_type must be at most 40 characters");
   const photoError = photoUrlError(b.photo_url, userId);
   if (photoError) return fail(photoError);
   if (!isUpiId(b.upi_id)) return fail("upi_id must look like name@bank");
   if (b.phone !== undefined && !(typeof b.phone === "string" && /^\d{10}$/.test(b.phone))) return fail("phone must be 10 digits");
-  if (b.attest_connection !== true) return fail("attest_connection must be true: confirm your electricity connection allows charging other people's vehicles");
-  if (b.attest_safety !== true) return fail("attest_safety must be true: confirm the socket is earthed, protected by an MCB/RCCB and weatherproofed");
+  // The connection question is about electricity, so a parking-only place is not asked it; safety applies to every place.
+  if (offersCharging(b.services_offered) && b.attest_connection !== true) return fail("attest_connection must be true: confirm your electricity connection allows charging other people's vehicles");
+  if (b.attest_safety !== true) return fail("attest_safety must be true: confirm the socket is earthed, protected by an MCB/RCCB and weatherproofed, and any parking area is safe");
 
   return {
     ok: true,
@@ -85,6 +96,8 @@ export function validateListingInput(b, userId) {
       services_offered: b.services_offered,
       charging_price_per_hr: charging,
       parking_price_per_hr: parking,
+      overnight_price_per_night: overnight,
+      attest_connection: b.attest_connection === true,
       socket_type: socket.trim(),
       photo_url: b.photo_url,
       upi_id: b.upi_id,

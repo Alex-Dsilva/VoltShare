@@ -35,6 +35,8 @@ create table if not exists listings (
   created_at timestamptz not null default now()
 );
 create index if not exists listings_lat_lng_idx on listings (latitude, longitude);
+-- Flat price of the 8-12 hour overnight pass in paise; 0 means the place does not offer it.
+alter table listings add column if not exists overnight_price_per_night int not null default 0;
 
 create table if not exists bookings (
   id text primary key default gen_random_uuid()::text,

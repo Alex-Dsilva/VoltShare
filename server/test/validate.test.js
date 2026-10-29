@@ -22,7 +22,11 @@ const error = (o) => {
 };
 
 test("PRICE_LIMITS match the spec (paise)", () => {
-  assert.deepEqual(PRICE_LIMITS, { charging: { minPaise: 2000, maxPaise: 12000 }, parking: { minPaise: 1000, maxPaise: 8000 } });
+  assert.deepEqual(PRICE_LIMITS, {
+    charging: { minPaise: 2000, maxPaise: 12000 },
+    parking: { minPaise: 1000, maxPaise: 8000 },
+    overnight: { minPaise: 15000, maxPaise: 30000 },
+  });
 });
 
 test("isUpiId", () => {
@@ -103,4 +107,35 @@ test("without R2_PUBLIC_BASE photos are refused in production", () => {
 
 test("non-object body is rejected", () => {
   for (const b of [null, undefined, "x", 5]) assert.equal(validateListingInput(b).ok, false);
+});
+
+test("overnight pass boundaries are inclusive (₹150-₹300 a night)", () => {
+  for (const p of [14999, 30001, 15000.5, "25000"]) {
+    assert.equal(validateListingInput(valid({ overnight_price_per_night: p })).ok, false, String(p));
+  }
+  for (const p of [15000, 30000]) {
+    const r = validateListingInput(valid({ overnight_price_per_night: p }));
+    assert.equal(r.ok, true, String(p));
+    assert.equal(r.value.overnight_price_per_night, p);
+  }
+  assert.match(error({ overnight_price_per_night: 14999 }), /overnight/i);
+});
+
+test("the overnight pass is optional and stored as 0 when left out", () => {
+  assert.equal(validateListingInput(valid()).value.overnight_price_per_night, 0);
+  assert.equal(validateListingInput(valid({ overnight_price_per_night: 0 })).value.overnight_price_per_night, 0);
+});
+
+test("the overnight pass needs a place that offers both charging and parking", () => {
+  for (const services_offered of ["PARKING_ONLY", "CHARGING_ONLY"]) {
+    assert.match(error({ services_offered, overnight_price_per_night: 25000 }), /overnight/i, services_offered);
+  }
+});
+
+test("the connection attestation is only needed when the place offers charging", () => {
+  const parking = validateListingInput(valid({ services_offered: "PARKING_ONLY", attest_connection: undefined }));
+  assert.equal(parking.ok, true);
+  assert.equal(parking.value.attest_connection, false);
+  assert.match(error({ services_offered: "CHARGING_ONLY", attest_connection: undefined }), /connection/i);
+  assert.match(error({ services_offered: "PARKING_ONLY", attest_safety: undefined }), /safety/i, "every place needs the safety attestation");
 });

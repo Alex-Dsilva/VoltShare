@@ -23,15 +23,15 @@ hostsRouter.post("/api/hosts/onboard", requireUser, h(async (req, res) => {
   const [{ n }] = await query("select count(*)::int n from listings where host_id = $1", [req.user.id]);
   if (n >= MAX_LISTINGS_PER_HOST) return res.status(409).json({ error: "too_many_listings" });
   const x = v.value;
-  const details = { landmark: x.landmark, attest_connection: true, attest_safety: true, attested_at: new Date().toISOString() };
+  const details = { landmark: x.landmark, attest_connection: x.attest_connection, attest_safety: true, attested_at: new Date().toISOString() };
   const id = await tx(async (q) => {
     await q("update users set upi_id = $1, phone = coalesce($2, phone) where id = $3", [x.upi_id, x.phone, req.user.id]);
     const [row] = await q(
       `insert into listings(host_id, title, address, latitude, longitude, services_offered, charging_price_per_hr,
-         parking_price_per_hr, socket_type, status, verification_badge, photo_url, last_pinged_at, details)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'UNVERIFIED', 'HOST_ACTIVE', $10, now(), $11) returning id`,
+         parking_price_per_hr, overnight_price_per_night, socket_type, status, verification_badge, photo_url, last_pinged_at, details)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'UNVERIFIED', 'HOST_ACTIVE', $11, now(), $12) returning id`,
       [req.user.id, x.title, x.address, x.latitude, x.longitude, x.services_offered, x.charging_price_per_hr,
-        x.parking_price_per_hr, x.socket_type, x.photo_url, JSON.stringify(details)],
+        x.parking_price_per_hr, x.overnight_price_per_night, x.socket_type, x.photo_url, JSON.stringify(details)],
     );
     return row.id;
   });
@@ -63,6 +63,15 @@ hostsRouter.patch("/api/hosts/listings/:id", requireUser, h(async (req, res) => 
     const e = priceError(kind, b[col]);
     if (e) return invalid(res, e);
     set(col, b[col]);
+  }
+  if ("overnight_price_per_night" in b) {
+    // 0 switches the pass off; any other price must be within the limits and the place must offer both services.
+    if (b.overnight_price_per_night !== 0) {
+      if (own.services_offered !== "PARKING_AND_CHARGING") return invalid(res, "the overnight pass needs a place that offers both charging and parking");
+      const e = priceError("overnight", b.overnight_price_per_night);
+      if (e) return invalid(res, e);
+    }
+    set("overnight_price_per_night", b.overnight_price_per_night);
   }
   if ("photo_url" in b) {
     const e = photoUrlError(b.photo_url, req.user.id);
