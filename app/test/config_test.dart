@@ -25,4 +25,8 @@ void main() {
   test('defaults to firebase auth', () {
     expect(AppConfig.fromEnvironment().devAuth, isFalse);
   });
+
+  test('the Google server client id is optional and null by default', () {
+    expect(AppConfig.fromEnvironment().googleServerClientId, isNull);
+  });
 }

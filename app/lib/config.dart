@@ -1,9 +1,10 @@
 import 'package:flutter/foundation.dart';
 
-/// Build-time settings from `--dart-define=API_BASE=...` and `--dart-define=AUTH=dev|firebase`.
+/// Build-time settings from `--dart-define=API_BASE=...`, `--dart-define=AUTH=dev|firebase` and
+/// `--dart-define=GOOGLE_SERVER_CLIENT_ID=...` (the Firebase "web client" id, needed for Google Sign-In on Android).
 /// A release build can never run with the dev auth stub or a plain-http API.
 class AppConfig {
-  AppConfig({required this.apiBase, required this.devAuth, required this.isRelease}) {
+  AppConfig({required this.apiBase, required this.devAuth, required this.isRelease, this.googleServerClientId}) {
     if (isRelease && devAuth) {
       throw StateError('AUTH=dev is not allowed in a release build');
     }
@@ -16,9 +17,13 @@ class AppConfig {
         apiBase: const String.fromEnvironment('API_BASE', defaultValue: 'http://10.0.2.2:5000'),
         devAuth: const String.fromEnvironment('AUTH', defaultValue: 'firebase') == 'dev',
         isRelease: kReleaseMode,
+        googleServerClientId: _serverClientId.isEmpty ? null : _serverClientId,
       );
+
+  static const _serverClientId = String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID');
 
   final String apiBase;
   final bool devAuth;
   final bool isRelease;
+  final String? googleServerClientId;
 }

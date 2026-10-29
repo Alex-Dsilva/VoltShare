@@ -2,6 +2,11 @@
 class Strings {
   static const appName = 'AmpPark';
 
+  // Sign-in
+  static const signInTagline = 'Find and share EV charging and parking.';
+  static const signInWithGoogle = 'Continue with Google';
+  static const continueAsDev = 'Continue as developer';
+
   // Error messages (see util/errors.dart)
   static const errGeneric = 'Something went wrong. Please try again.';
   static const errOffline = 'Can’t reach AmpPark. Check your connection and try again.';

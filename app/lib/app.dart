@@ -1,12 +1,37 @@
 import 'package:flutter/material.dart';
 
+import 'api/api_client.dart';
+import 'auth/auth_service.dart';
+import 'auth/session.dart';
 import 'config.dart';
+import 'screens/sign_in.dart';
 import 'strings.dart';
 
-class AmpParkApp extends StatelessWidget {
-  const AmpParkApp({super.key, required this.config});
+class AmpParkApp extends StatefulWidget {
+  const AmpParkApp({super.key, required this.config, required this.auth, required this.api});
 
   final AppConfig config;
+  final AuthService auth;
+  final ApiClient api;
+
+  @override
+  State<AmpParkApp> createState() => _AmpParkAppState();
+}
+
+class _AmpParkAppState extends State<AmpParkApp> {
+  late final Session _session = Session(widget.auth, widget.api);
+
+  @override
+  void initState() {
+    super.initState();
+    _session.start();
+  }
+
+  @override
+  void dispose() {
+    _session.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -15,7 +40,12 @@ class AmpParkApp extends StatelessWidget {
       title: Strings.appName,
       theme: ThemeData(colorSchemeSeed: seed, useMaterial3: true),
       darkTheme: ThemeData(colorSchemeSeed: seed, brightness: Brightness.dark, useMaterial3: true),
-      home: const Scaffold(body: Center(child: Text(Strings.appName))),
+      home: ListenableBuilder(
+        listenable: _session,
+        builder: (context, _) => _session.signedIn
+            ? const Scaffold(key: Key('home-shell'), body: Center(child: Text(Strings.appName)))
+            : SignInScreen(auth: widget.auth, showDevSignIn: widget.config.devAuth, notice: _session.notice),
+      ),
     );
   }
 }
