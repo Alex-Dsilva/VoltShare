@@ -1,0 +1,7 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- INTERNET is required for development (hot reload, breakpoints). -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Debug builds only: lets the app reach the local dev server over http://10.0.2.2:5000.
+         The release manifest must never set this (see test/config_test.dart and the release checklist). -->
+    <application android:usesCleartextTraffic="true"/>
+</manifest>
