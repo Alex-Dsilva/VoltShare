@@ -8,14 +8,17 @@
 
 **Tech Stack:** Flutter 3.47.2 / Dart 3.13 (installed), `http`, `firebase_core`, `firebase_auth`, `google_sign_in`, `flutter_map` + `latlong2` (OpenStreetMap tiles, no API key), `geolocator`, `url_launcher`, `image_picker`, `intl`, `flutter_lints`.
 
-**Spec:** `docs/superpowers/specs/2026-10-26-ampere-market-ready-plan.md` (§4 decisions, §6 payments, §7 scope). **API contract:** the appendix below, backed by `docs/superpowers/plans/2026-10-26-ampere-backend.md` and the "Running the API" section of the root `README.md`. Read the spec §5 rows 11-14 before Task 10 and Task 11.
+**Spec:** `docs/superpowers/specs/2026-10-26-ampere-market-ready-plan.md` (§4 decisions, §6 payments, §7 scope). **API contract:** the appendix below, backed by `docs/superpowers/plans/2026-10-26-ampere-backend.md` and the "Running the API" section of the root `README.md`. Read the spec §5 rows 11-14 before Task 10 and Task 15.
 
 ## Global Constraints
 
 - Android only. Google Sign-In only (no phone OTP). English only, every user-visible string in `app/lib/strings.dart`.
 - Free services only: map tiles from OpenStreetMap via `flutter_map` (no Google Maps key); Firebase Spark plan; photos go straight to R2 with the presigned URL.
 - Money is integer paise in code and on the wire; display as `₹` with two decimals. Never recompute an amount the server returned.
-- Price limits shown to hosts: charging ₹20-₹120/hr (2000-12000 paise), parking ₹10-₹80/hr (1000-8000 paise), inclusive.
+- Price limits shown to hosts: charging ₹20-₹120/hr (2000-12000 paise), parking ₹10-₹80/hr (1000-8000 paise), inclusive. The overnight pass (parking + charging, 8-12 h) is a flat ₹150-₹300 per night (15000-30000 paise), offered only by places that offer both services.
+- Built for people who read little: services, vehicles and statuses are shown with icons first (large tappable tiles, 72 dp or more; meaning never carried by colour alone), key screens have a "Listen" button that reads them aloud with the phone's own voice (free, `flutter_tts`), and screens avoid long text blocks. Local-language strings are a later addition (all text stays in `strings.dart`).
+- Wording: what a driver pays is a "Facility usage & short-term parking licence fee", never a charge for electricity. Before booking the driver sees the founder's waiver banner (Task 14) and ticks the Terms.
+- Host safety checklist: the socket/earthing, MCB and parking boxes (Task 13) plus the connection box; a host cannot list until every box that applies to what they offer is ticked.
 - Booking: the duration slider runs 1-6 h in 0.5 h steps (server accepts 0.5-24); `start_at` is always sent as UTC with `Z`; a booking not checked in 15 minutes after its start is released by the server; check-in opens 30 minutes before the start.
 - Payment is direct UPI. The app shows payee and amount only for the driver's own live booking, and the host taps "received". No gateway code.
 - Hosts see a driver's vehicle registration only. The app never shows another user's email or phone.
@@ -135,7 +138,7 @@ All JSON. Auth header `Authorization: Bearer <Firebase ID token>`; local dev ser
 
 - [ ] **Step 1: Write the failing tests** with a `FakeAuthService` (controllable stream) and a fake `ApiClient`: `session loads the profile after sign-in`; `session clears the profile on sign-out`; `a 401 signs the user out and sets the session-expired notice` (**Review Focus 4**); `sign-in screen shows the Google button and calls signInWithGoogle once even when tapped twice` (**Review Focus 2**); `dev sign-in field is shown only when showDevSignIn`; `the app shows the sign-in screen when signed out and the shell when signed in` (widget test pumping `AmpParkApp`).
 - [ ] **Step 2: Run** `flutter test test/auth test/screens/sign_in_test.dart` and expect FAIL.
-- [ ] **Step 3: Implement** the interface, `DevAuthService`, `Session`, `SignInScreen` and the gate in `app.dart`. `FirebaseAuthService` is thin and is not unit tested (it needs the founder's Firebase project); `main.dart` picks `DevAuthService('dev-user')` only when `config.devAuth`, otherwise initialises Firebase and uses `FirebaseAuthService`. Do **not** add the Firebase Gradle plugin or `google-services.json` here: debug builds with `AUTH=dev` must build without a Firebase project. Task 11 wires Firebase.
+- [ ] **Step 3: Implement** the interface, `DevAuthService`, `Session`, `SignInScreen` and the gate in `app.dart`. `FirebaseAuthService` is thin and is not unit tested (it needs the founder's Firebase project); `main.dart` picks `DevAuthService('dev-user')` only when `config.devAuth`, otherwise initialises Firebase and uses `FirebaseAuthService`. Do **not** add the Firebase Gradle plugin or `google-services.json` here: debug builds with `AUTH=dev` must build without a Firebase project. Task 15 wires Firebase.
 - [ ] **Step 4: Run** `flutter test` and `flutter analyze` and expect PASS.
 - [ ] **Step 5: Commit** message `feat(app): auth service and session`.
 
@@ -278,7 +281,75 @@ All JSON. Auth header `Authorization: Bearer <Firebase ID token>`; local dev ser
 
 ---
 
-### Task 11: Release readiness (needs the founder)
+### Task 11: Overnight bundle and attestation rule on the server
+
+Added after the founder asked for three listing modes (charging only, parking only, overnight bundle). This changes `server/`, not `app/`.
+
+**Files:**
+- Modify: `server/schema.sql`, `server/validate.js`, `server/hosts.js`, `server/bookings.js`, `server/test/validate.test.js`, `server/test/hosts.test.js`, `server/test/bookings.test.js`
+
+**Interfaces:**
+- Produces: `PRICE_LIMITS.overnight = { minPaise: 15000, maxPaise: 30000 }` (₹150-₹300 flat per night). A listing has `overnight_price_per_night` (integer paise, `0` = not offered), only allowed when `services_offered` is `PARKING_AND_CHARGING`; `POST /api/hosts/onboard` accepts it and `PATCH /api/hosts/listings/:id` can set it (`0` switches the pass off); it is part of the public `Listing` JSON. A booking may have `service_selected: 'OVERNIGHT'`: it needs `overnight_price_per_night > 0` (else 400 `service_not_offered`), `duration_hours` from 8 to 12 inclusive (else 400 `invalid_input`), and `amount_paise` is the flat price, not hours times a rate. `attest_connection` is required only when the listing offers charging (`attest_safety` stays required for every listing).
+
+- [ ] **Step 1: Write the failing tests.** `validate.test.js`: overnight 14999 and 30001 rejected, 15000 and 30000 accepted; overnight with `PARKING_ONLY` or `CHARGING_ONLY` rejected; omitted or `0` is fine; a parking-only listing no longer needs `attest_connection` while a charging listing still does and every listing needs `attest_safety`. `hosts.test.js`: onboarding with `overnight_price_per_night: 25000` returns it in the listing; PATCH sets it within limits, rejects 14999, `0` switches it off, and a non-both listing cannot set it. `bookings.test.js`: an `OVERNIGHT` booking of 10 h costs exactly the flat 25000 (not 10 times anything); 8 h and 12 h are accepted, 7.5 h and 12.5 h are rejected with `invalid_input`; a listing without the pass answers `service_not_offered`; the flat price is unchanged for 8 h and 12 h; an overnight booking blocks the slot like any other (overlap rule).
+- [ ] **Step 2: Run** `npm test` and expect FAIL.
+- [ ] **Step 3: Implement.** `schema.sql`: `alter table listings add column if not exists overnight_price_per_night int not null default 0;` (idempotent, after the create). `validate.js`: `PRICE_LIMITS.overnight`, validation in `validateListingInput` and for PATCH. `hosts.js`: insert and patch the column. `bookings.js`: add `'OVERNIGHT'` to the accepted services, the 8-12 h rule and the flat amount.
+- [ ] **Step 4: Run** `npm test` and expect PASS; also run it through the pg wire check described in the README if a Postgres is available (the `alter table` must be accepted by real Postgres).
+- [ ] **Step 5: Commit** message `feat(server): overnight bundle`.
+
+---
+
+### Task 12: Overnight bundle in the app
+
+**Files:**
+- Modify: `app/lib/api/models.dart`, `app/lib/util/estimate.dart`, `app/lib/screens/station_card.dart`, `app/lib/screens/booking_sheet.dart`, `app/lib/screens/bookings.dart`, `app/lib/screens/host_home.dart`, `app/lib/strings.dart` and their tests
+
+**Interfaces:**
+- Consumes: Task 11's API.
+- Produces: `ServiceType.overnight` (`OVERNIGHT`; `offersCharging` and `offersParking` are both true); `Listing.overnightPaise` (from `overnight_price_per_night`, `0` when absent); `ListingDraft.overnightPaise` (sent only when positive and the service is `both`); `ApiClient.updateListing(..., int? overnightPaise)`; `bookingAmountPaise(listing, ServiceType.overnight, hours)` returns the flat price whatever the hours; `ratesText` adds `₹250.00/night overnight` when offered.
+
+- [ ] **Step 1: Write the failing tests.** `models_test`: `Listing` reads `overnight_price_per_night`, defaults to 0; `ServiceType.overnight` maps to `OVERNIGHT`. `estimate_test`: overnight amount is the flat price for 8 and 12 hours. `station_card`/explore: the rates line shows the night price. `booking_sheet_test`: the Overnight choice appears only when the listing has the pass; choosing it sets the slider to 8-12 h (default 10) and the start to the next 8 pm; the total shown is the flat price; the booking request sends `service_selected: OVERNIGHT` and the chosen hours; the estimate for an EV uses the booked hours capped at the battery. `bookings_test`/`host_home_test`: an overnight booking is labelled "Overnight pass"; the host's price editor shows the overnight field only for a both-services listing, enforces ₹150-₹300, sends only what changed, and `0`/empty switches it off with a clear label.
+- [ ] **Step 2: Run** `cd app && flutter test` and expect FAIL.
+- [ ] **Step 3: Implement** to the interfaces. The slider range comes from the selected service: 1-6 h in half-hour steps, or 8-12 h in half-hour steps for the pass.
+- [ ] **Step 4: Run** `flutter test` and `flutter analyze` and expect PASS.
+- [ ] **Step 5: Commit** message `feat(app): overnight pass`.
+
+---
+
+### Task 13: One-page host form with the safety checklist
+
+**Files:**
+- Modify: `app/lib/screens/host_onboarding.dart`, `app/lib/strings.dart`, `app/test/screens/host_onboarding_test.dart`
+
+**Interfaces:**
+- Produces: `HostOnboardingScreen` keeps its constructor but is one scrolling page (no steps, Back or Next) with sections Where, What, Photo, Get paid and Safety, and one "List my place" button enabled only when everything is valid. The service choice is three large icon tiles (charging socket, parking, and the overnight pass as an optional extra price field for places offering both). The safety section has three checkboxes with the founder's exact wording — "I have a heavy-duty 15A/16A socket with proper grounding/earthing.", "My socket is connected to a dedicated MCB fuse breaker.", "I have a safe outdoor or porch area for parking." — plus "My electricity connection allows me to charge other people's vehicles." The socket and MCB boxes (and the connection box) are required only when the place offers charging; the parking box only when it offers parking. `attest_safety` is sent true only when every box that applies is ticked; `attest_connection` is sent true when the connection box is ticked (the server requires it only for charging).
+
+- [ ] **Step 1: Rewrite the tests** for the single page: every earlier behaviour keeps a test (title and pin required, denied location still lets the host place the pin, price limits, UPI and phone checks, photo flow incl. null camera, too-large and failed upload with retry, Suggest a price clamp, exact paise integers, a parking-only listing sends no charging price, the pass price in paise and only for both services, double-tap submit sends one request, `too_many_listings` shows its text) and add: the submit button stays disabled until each applicable checkbox is ticked (charging place: 4 boxes; parking-only: only the parking box), and the payload's attestation flags are true only then.
+- [ ] **Step 2: Run** `flutter test test/screens/host_onboarding_test.dart` and expect FAIL.
+- [ ] **Step 3: Implement** the single page; reuse the existing field logic and helpers.
+- [ ] **Step 4: Run** `flutter test` and `flutter analyze` and expect PASS (`host_home_test` still drives the screen through "no places" and "List another place").
+- [ ] **Step 5: Commit** message `feat(app): one-page host form and safety checklist`.
+
+---
+
+### Task 14: Icon-first screens, audio help, waiver banner and fee wording
+
+**Files:**
+- Create: `app/lib/widgets/service_tile.dart`, `app/lib/util/service_icons.dart`, `app/lib/audio/speaker.dart`, `app/lib/util/speech.dart`, `app/lib/widgets/listen_button.dart`, `app/test/widgets/...`, `app/test/util/speech_test.dart`
+- Modify: `app/pubspec.yaml` (`flutter_tts`), `app/lib/app.dart`, the booking, station, sign-in, explore and host screens, `app/lib/strings.dart`, their tests
+
+**Interfaces:**
+- Produces: `IconData serviceIcon(ServiceType)` (socket/plug for charging, parking sign, charging station for both, moon for the overnight pass) and `IconData vehicleIcon(String category)` (scooter for 2W, rickshaw for 3W, car for 4W, truck for LCV); `ServiceTile({required ServiceType service, required String label, required bool selected, required VoidCallback onTap})`, a large tappable tile of icon over label (at least 72 dp high, a semantic label, selected state also shown by a check, not by colour alone), used wherever a service is chosen. `abstract class Speaker { Future<void> speak(String text); Future<void> stop(); }` with `TtsSpeaker` (the `flutter_tts` package, Android's on-device voice, free) and `SpeakerScope` (an `InheritedWidget`; a missing scope means a silent no-op so tests need none). `ListenButton({required String text})`, a speaker icon button that reads `text` aloud and a second tap stops it, with a "Listen" semantic label. `String spoken(String text)` turns screen text into speakable text (`₹35.00` -> "35 rupees", `/hr` -> "per hour"). `Strings.waiverBanner` is exactly: "This is a peer-to-peer community listing. Hosts provide socket access “as-is”. The platform and host assume no liability for grid voltage drops or slow charging speeds." Prices a driver pays are labelled "Facility usage & short-term parking licence fee" (never "electricity").
+
+- [ ] **Step 1: Write the failing tests.** `speech_test`: the conversions above, whole and part rupees (`₹35.50` -> "35 rupees 50 paise"), no change to text without money. `service_tile_test`: shows icon and label, is at least 72 dp high, calls back once, exposes selected state in semantics and shows the check. `listen_button_test`: with a fake speaker, tap speaks the given text once, a second tap stops, no scope means no crash. `booking_sheet_test`: the waiver banner text is shown above the Terms checkbox and is not a checkbox itself; the total line uses the facility-fee wording; the service choice uses tiles; the vehicle choice shows the right vehicle icon per category; a listen button reads the title, the price and the total. `station_test`/`sign_in_test`/`explore_test`/host onboarding: listen buttons exist and speak sensible sentences; the explore filter chips carry icons.
+- [ ] **Step 2: Run** `flutter test` and expect FAIL.
+- [ ] **Step 3: Implement.** Add `flutter_tts`; `main.dart` provides `TtsSpeaker` (language `en-IN`, slower speech rate 0.45); tests never touch the platform channel. Replace the service chips in the booking sheet, host onboarding and Explore filters with `ServiceTile`/icon chips.
+- [ ] **Step 4: Run** `flutter test` and `flutter analyze` and expect PASS. Manual (needs the Android SDK): confirm the phone's text-to-speech reads the sentences and note which voices are installed; English-India voice quality is the only language covered here.
+- [ ] **Step 5: Commit** message `feat(app): icon-first screens, audio help, waiver and fee wording`.
+
+---
+
+### Task 15: Release readiness (needs the founder)
 
 **Files:**
 - Modify: `app/android/app/build.gradle.kts` (signing, application id), `app/android/app/src/main/AndroidManifest.xml` (label), `app/pubspec.yaml` (version), `app/lib/strings.dart` (real legal text), `app/test/screens/legal_test.dart`
@@ -297,6 +368,6 @@ All JSON. Auth header `Authorization: Bearer <Firebase ID token>`; local dev ser
 
 ## Self-review
 
-- **Spec coverage:** driver discovery with filters, badge, rates, distance (T4); station card and trust signals (T5); duration slider and estimator (T5); booking and direct-UPI payment (T5-T6); check-in, release window, cancel rules (T6); two-tap reports (T7); host onboarding with pin, photo, price limits, UPI, attestations (T8); host availability, price edit with limits, ping, earnings, mark received (T9); profile, legal, in-app deletion (T10); Google Sign-In only, English-only strings, free map tiles, no phone OTP (T1-T3); Play release gates and 12-tester rule (T11). **Not in this plan:** Razorpay Route and host KYC screens (later plan, spec §6), push notifications (FCM), Hindi/Kannada strings, server-side recording of Terms acceptance (the checkbox is client-side only; the server stores no acceptance), station backups routing UI.
+- **Spec coverage:** driver discovery with filters, badge, rates, distance (T4); station card and trust signals (T5); duration slider and estimator (T5); booking and direct-UPI payment (T5-T6); check-in, release window, cancel rules (T6); two-tap reports (T7); host onboarding with pin, photo, price limits, UPI, attestations (T8); host availability, price edit with limits, ping, earnings, mark received (T9); profile, legal, in-app deletion (T10); Google Sign-In only, English-only strings, free map tiles, no phone OTP (T1-T3); Play release gates and 12-tester rule (T11). **Not in this plan:** Razorpay Route (later plan, spec §6) and the platform-fee billing that starts after about 500 users and hosts; push notifications (FCM); Hindi/Kannada strings (audio help is English-India only until then); server-side recording of Terms acceptance (the checkbox is client-side only); station backups routing UI. **Waiting on a founder decision, not built:** host ID-document KYC (PAN/Aadhaar upload with OCR: needs a private document store, and Aadhaar/DPDP rules and the cost of real verification must be weighed), WhatsApp OTP sign-in and the WhatsApp onboarding bot (both need a paid WhatsApp Business provider, against the free-services rule), and a countdown timer that starts when the host confirms payment (the app books fixed slots instead).
 - **Type consistency:** `TokenSource` (T2) is implemented by `AuthService` (T3); `LocationService` (T4) is reused in T8 and T9; `validators.dart` is created in T5 (plate checks), extended in T8 (price, UPI, phone) and reused by T10's profile; `Session.profile` (T3) is read by T5, T7 and T10.
 - **Known risks:** UPI amount-locked links may be refused by some apps (T6 manual test and fallback); OpenStreetMap's public tile server is for light use (T4 shortcut note); the legal text is a placeholder until a lawyer replaces it (T10, T11); Firebase Google Sign-In cannot be tested without the founder's project (T11); `flutter doctor` reports the Android SDK incomplete on this machine (T1 step 6).
