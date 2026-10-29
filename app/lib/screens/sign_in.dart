@@ -53,7 +53,7 @@ class _SignInScreenState extends State<SignInScreen> {
                   Text(Strings.signInTagline, textAlign: TextAlign.center, style: theme.textTheme.bodyLarge),
                   if (widget.notice != null) ...[
                     const SizedBox(height: 16),
-                    Text(widget.notice!, textAlign: TextAlign.center, style: TextStyle(color: theme.colorScheme.error)),
+                    Text(widget.notice!, textAlign: TextAlign.center, style: theme.textTheme.bodyMedium),
                   ],
                   const SizedBox(height: 32),
                   FilledButton.icon(

@@ -66,6 +66,11 @@ class Session extends ChangeNotifier {
     unawaited(auth.signOut());
   }
 
+  void setNotice(String? text) {
+    notice = text;
+    notifyListeners();
+  }
+
   Future<void> signOut() => auth.signOut();
 
   @override

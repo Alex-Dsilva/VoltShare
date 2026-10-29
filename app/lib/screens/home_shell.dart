@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
 import '../api/models.dart';
+import '../auth/auth_service.dart';
 import '../auth/session.dart';
 import '../strings.dart';
 import '../util/location.dart';
@@ -11,6 +12,8 @@ import 'bookings.dart';
 import 'explore.dart';
 import 'host_home.dart';
 import 'host_onboarding.dart';
+import 'legal.dart';
+import 'profile.dart';
 import 'station.dart';
 
 /// The signed-in app: four tabs sharing one API client.
@@ -20,12 +23,14 @@ class HomeShell extends StatefulWidget {
     required this.api,
     required this.location,
     required this.session,
+    required this.auth,
     this.pickPhoto = pickPhotoFromCamera,
     this.pinPicker = mapPinPicker,
   });
 
   final ApiClient api;
   final Session session;
+  final AuthService auth;
   final LocationService location;
   final Future<PickedPhoto?> Function() pickPhoto;
   final PinPicker pinPicker;
@@ -58,8 +63,9 @@ class _HomeShellState extends State<HomeShell> {
         api: widget.api,
         listing: listing,
         session: widget.session,
-        // Task 10 replaces this with the real Terms screen.
-        onOpenTerms: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(Strings.comingSoon))),
+        onOpenTerms: () => Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => const LegalScreen(title: Strings.termsTitle, body: Strings.termsBody),
+        )),
         // Back to the shell on the Bookings tab, where the payment details live.
         onBooked: (_) {
           Navigator.of(context).pop();
@@ -84,7 +90,7 @@ class _HomeShellState extends State<HomeShell> {
             pinPicker: widget.pinPicker,
             refresh: _hostRefresh,
           ),
-          const _Soon(Strings.tabProfile),
+          ProfileScreen(session: widget.session, api: widget.api, auth: widget.auth),
         ],
       ),
       bottomNavigationBar: NavigationBar(
@@ -99,13 +105,4 @@ class _HomeShellState extends State<HomeShell> {
       ),
     );
   }
-}
-
-class _Soon extends StatelessWidget {
-  const _Soon(this.title);
-
-  final String title;
-
-  @override
-  Widget build(BuildContext context) => SafeArea(child: Center(child: Text('$title · ${Strings.comingSoon}')));
 }

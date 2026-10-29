@@ -32,6 +32,12 @@ class FakeBackend {
   Completer<void>? onboardGate;
   http.Response Function(http.Request)? onOnboard;
 
+  http.Response Function(http.Request)? onUpdateMe;
+
+  int deleteMeCalls = 0;
+  Completer<void>? deleteMeGate;
+  http.Response Function(http.Request)? onDeleteMe;
+
   final presignBodies = <Map<String, dynamic>>[];
   http.Response Function(http.Request)? onPresign;
 
@@ -58,7 +64,12 @@ class FakeBackend {
     switch (key) {
       case 'GET /api/me':
         return jsonResponse(profile);
+      case 'DELETE /api/me':
+        deleteMeCalls++;
+        if (deleteMeGate != null) await deleteMeGate!.future;
+        return onDeleteMe?.call(r) ?? http.Response('', 204);
       case 'PUT /api/me':
+        if (onUpdateMe != null) return onUpdateMe!(r);
         profile = {...profile, ...jsonDecode(r.body) as Map<String, dynamic>};
         return jsonResponse(profile);
       case 'GET /api/ev/database':

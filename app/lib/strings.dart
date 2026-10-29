@@ -72,6 +72,44 @@ class Strings {
   static const statusNoShow = 'No-show';
   static const statusCancelled = 'Cancelled';
 
+  // Profile and legal
+  static const profileTitle = 'Profile';
+  static const fullNameLabel = 'Name';
+  static const nameError = 'Enter a name of up to 80 characters.';
+  static const evModelLabel = 'Your EV model';
+  static const saveProfile = 'Save changes';
+  static const profileSaved = 'Saved.';
+  static const profileLoadFailed = 'We couldn’t load your profile.';
+  static const signOut = 'Sign out';
+  static const termsTitle = 'Terms of use';
+  static const privacyTitle = 'Privacy policy';
+  static const grievanceTitle = 'Help and grievance';
+  static const deleteAccount = 'Delete my account';
+  static const deleteTitle = 'Delete your account?';
+  static const deleteBody =
+      'This deletes your profile, your places and your contact details. Bookings and reports stay, with your personal details removed. This cannot be undone.';
+  static const deleteTypePrompt = 'Type DELETE to confirm';
+  static const deleteWord = 'DELETE';
+  static const deleteConfirm = 'Delete';
+  static const accountDeleted = 'Your account was deleted.';
+
+  static const legalPlaceholder = 'PLACEHOLDER - NOT LEGAL ADVICE - REPLACE BEFORE LAUNCH';
+  static const termsBody = '$legalPlaceholder\n\n'
+      'AmpPark connects people who need EV charging or parking with people who offer it. AmpPark is an intermediary: the host provides the socket or the space, the driver uses it, and AmpPark is not a party to that arrangement.\n\n'
+      'Hosts are responsible for their premises, for the electrical safety of their socket, and for having the right to let the space and to allow charging from their electricity connection.\n\n'
+      'Drivers pay hosts directly by UPI. AmpPark does not handle the money and cannot refund it.\n\n'
+      '(These terms are a draft and must be written and reviewed by a lawyer before launch.)';
+  static const privacyBody = '$legalPlaceholder\n\n'
+      'AmpPark collects your Google account name and email, your location while you use the app, photos you upload of your socket or parking space, your vehicle registration number, your UPI ID and phone number if you give them, and your bookings and reports.\n\n'
+      'Hosts can see the vehicle registration number of drivers who book them. Drivers can see a host’s UPI ID and phone number only for a live booking.\n\n'
+      'You can delete your account in the app. Your personal details are removed; bookings and reports stay, without your details, so other people’s history and station reliability keep working.\n\n'
+      '(This policy is a draft and must be written and reviewed by a lawyer before launch.)';
+  static const grievanceBody = '$legalPlaceholder\n\n'
+      'Grievance officer: [name to be added]\n'
+      'Email: [address to be added]\n\n'
+      'We acknowledge complaints within 48 hours and aim to resolve them within one month.';
+
+
   // Host home
   static const hostTitle = 'Your places';
   static const earningsReceived = 'Received today';

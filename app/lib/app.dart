@@ -46,7 +46,7 @@ class _AmpParkAppState extends State<AmpParkApp> {
       home: ListenableBuilder(
         listenable: _session,
         builder: (context, _) => _session.signedIn
-            ? HomeShell(key: const Key('home-shell'), api: widget.api, location: widget.location, session: _session)
+            ? HomeShell(key: const Key('home-shell'), api: widget.api, location: widget.location, session: _session, auth: widget.auth)
             : SignInScreen(auth: widget.auth, showDevSignIn: widget.config.devAuth, notice: _session.notice),
       ),
     );

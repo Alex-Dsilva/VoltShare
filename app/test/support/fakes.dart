@@ -22,6 +22,9 @@ class FakeAuthService implements AuthService {
   /// If set, signInWithGoogle throws it.
   Object? signInError;
 
+  /// If true, the next deleteAccount() fails with ReauthRequiredException (Firebase's requires-recent-login).
+  bool reauthOnce = false;
+
   void setSignedIn(bool value) {
     _signedIn = value;
     _changes.add(value);
@@ -50,6 +53,10 @@ class FakeAuthService implements AuthService {
   @override
   Future<void> deleteAccount() async {
     deletes++;
+    if (reauthOnce) {
+      reauthOnce = false;
+      throw ReauthRequiredException();
+    }
     setSignedIn(false);
   }
 

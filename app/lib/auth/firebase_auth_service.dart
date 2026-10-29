@@ -52,7 +52,12 @@ class FirebaseAuthService implements AuthService {
 
   @override
   Future<void> deleteAccount() async {
-    await _firebase.currentUser?.delete();
+    try {
+      await _firebase.currentUser?.delete();
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'requires-recent-login') throw ReauthRequiredException();
+      rethrow;
+    }
     await _init();
     await _google.signOut();
   }
