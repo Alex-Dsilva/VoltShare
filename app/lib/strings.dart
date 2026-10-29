@@ -72,6 +72,45 @@ class Strings {
   static const statusNoShow = 'No-show';
   static const statusCancelled = 'Cancelled';
 
+  // Host onboarding
+  static const onboardTitle = 'List your place';
+  static String stepOf(int n, int total, String name) => 'Step $n of $total · $name';
+  static const stepWhere = 'Where is it?';
+  static const stepWhat = 'What do you offer?';
+  static const stepPhoto = 'Add a photo';
+  static const stepPaid = 'How do you get paid?';
+  static const stepConfirm = 'Confirm and list';
+  static const placeNameLabel = 'Name of your place';
+  static const landmarkLabel = 'Landmark (optional)';
+  static const addressLabel = 'Address (optional)';
+  static const pinHint = 'Tap the map to move the pin to your socket or parking spot.';
+  static const pinHintNoLocation = 'We couldn’t get your location. Tap the map to drop the pin where your place is.';
+  static const chargingPriceLabel = 'Charging price per hour (₹)';
+  static const parkingPriceLabel = 'Parking price per hour (₹)';
+  static const chargingLimit = 'Charging must be between ₹20 and ₹120 per hour.';
+  static const parkingLimit = 'Parking must be between ₹10 and ₹80 per hour.';
+  static const suggestPrice = 'Suggest a price';
+  static const socketLabel = 'Socket';
+  static const socket15 = '15A household socket';
+  static const socket16 = '16A heavy duty';
+  static const takePhoto = 'Take a photo';
+  static const retakePhoto = 'Retake photo';
+  static const photoHint = 'A clear photo of your socket or parking bay helps drivers trust the listing.';
+  static const photoNeeded = 'We need a photo of your socket or parking bay to continue.';
+  static const photoTooBig = 'That photo is too large. Please take it again.';
+  static const uploadingPhoto = 'Uploading photo…';
+  static const upiLabel = 'Your UPI ID';
+  static const upiHint = 'Drivers pay you directly to this UPI ID.';
+  static const upiError = 'Enter a UPI ID like name@bank.';
+  static const phoneLabel = 'Phone number (optional)';
+  static const phoneError = 'Enter a 10-digit phone number.';
+  static const attestConnection = 'My electricity connection allows me to charge other people’s vehicles.';
+  static const attestSafety =
+      'My socket is earthed, protected by an MCB/RCCB and weatherproofed, and I will keep it safe.';
+  static const back = 'Back';
+  static const next = 'Next';
+  static const listMyPlace = 'List my place';
+
   // Explore
   static const filterBoth = 'Both';
   static const filterCharging = 'Charging';

@@ -1,3 +1,5 @@
+import '../strings.dart';
+
 /// Upper-cases a number plate and drops spaces and dashes: "ka 01-ev1234" -> "KA01EV1234".
 String normalizeVehicleReg(String s) => s.toUpperCase().replaceAll(RegExp(r'[\s-]'), '');
 
@@ -9,3 +11,15 @@ bool isVehicleReg(String s) {
   final reg = normalizeVehicleReg(s);
   return _plate.hasMatch(reg) || _bhPlate.hasMatch(reg);
 }
+
+/// Price limits per hour, in paise, inclusive. The server enforces the same ones.
+String? chargingPriceError(int paise) => paise < 2000 || paise > 12000 ? Strings.chargingLimit : null;
+
+String? parkingPriceError(int paise) => paise < 1000 || paise > 8000 ? Strings.parkingLimit : null;
+
+final _upi = RegExp(r'^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}$');
+final _phone = RegExp(r'^\d{10}$');
+
+bool isUpiId(String s) => _upi.hasMatch(s);
+
+bool isPhone(String s) => _phone.hasMatch(s);

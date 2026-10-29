@@ -28,6 +28,19 @@ class FakeBackend {
   Completer<void>? reportGate;
   http.Response Function(http.Request)? onReport;
 
+  final onboardBodies = <Map<String, dynamic>>[];
+  Completer<void>? onboardGate;
+  http.Response Function(http.Request)? onOnboard;
+
+  final presignBodies = <Map<String, dynamic>>[];
+  http.Response Function(http.Request)? onPresign;
+
+  /// PUTs to the fake storage host (r2.test).
+  final uploads = <http.Request>[];
+
+  final quoteBodies = <Map<String, dynamic>>[];
+  int quotePaise = 4500;
+
   /// What `GET /api/listings/:id` returns; null means 404.
   Map<String, dynamic>? listing;
 
@@ -37,6 +50,10 @@ class FakeBackend {
 
   Future<http.Response> _handle(http.Request r) async {
     requests.add(r);
+    if (r.method == 'PUT' && r.url.host == 'r2.test') {
+      uploads.add(r);
+      return http.Response('', 200);
+    }
     final key = '${r.method} ${r.url.path}';
     switch (key) {
       case 'GET /api/me':
@@ -46,6 +63,22 @@ class FakeBackend {
         return jsonResponse(profile);
       case 'GET /api/ev/database':
         return jsonResponse({'vehicles': vehicles});
+      case 'POST /api/hosts/onboard':
+        onboardBodies.add(jsonDecode(r.body) as Map<String, dynamic>);
+        if (onboardGate != null) await onboardGate!.future;
+        return onOnboard?.call(r) ?? jsonResponse({'listing': listingJson('new1', onboardBodies.last['title'] as String)}, 201);
+      case 'POST /api/uploads/presign':
+        presignBodies.add(jsonDecode(r.body) as Map<String, dynamic>);
+        return onPresign?.call(r) ??
+            jsonResponse({
+              'upload_url': 'https://r2.test/bucket/uploads/u1/x.jpg?sig=1',
+              'public_url': 'https://cdn.test/uploads/u1/x.jpg',
+              'key': 'uploads/u1/x.jpg',
+              'expires_in': 300,
+            });
+      case 'POST /api/pricing/dynamic-quote':
+        quoteBodies.add(jsonDecode(r.body) as Map<String, dynamic>);
+        return jsonResponse({'finalRecommendedPricePaise': quotePaise, 'surgeFactor': 1.5, 'scarcityMultiplier': 1.0, 'scarcityReason': 'x'});
       case 'POST /api/reports':
         reportBodies.add(jsonDecode(r.body) as Map<String, dynamic>);
         if (reportGate != null) await reportGate!.future;
