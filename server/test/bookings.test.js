@@ -132,7 +132,7 @@ test("payment details and host phone go only to the booking driver", async () =>
     payee_vpa: "ganesh@okaxis",
     payee_name: "host1",
     amount_paise: 6000,
-    note: `AMPERE-${booking.id.slice(-6)}`,
+    note: `AMPPARK-${booking.id.slice(-6)}`,
   });
   assert.equal(booking.host_phone, "9876543210");
 

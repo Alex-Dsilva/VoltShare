@@ -1,4 +1,4 @@
-# Project Ampere: Market-Ready Plan (Android v1)
+# AmpPark (working title: Project Ampere): Market-Ready Plan (Android v1)
 
 Status: draft for the founder's approval, 2026-10-26.
 **Not legal or tax advice.** Findings come from web research (mostly law-firm and tax-site explainers, not primary texts). Every row marked ◐ or ✖ must be confirmed by a lawyer or chartered accountant (CA) before launch.

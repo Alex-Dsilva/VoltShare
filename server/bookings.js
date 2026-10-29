@@ -29,7 +29,7 @@ function driverView({ host_name, host_upi, host_phone, ...b }) {
   return {
     ...b,
     payment: live
-      ? { method: "UPI_DIRECT", payee_vpa: host_upi, payee_name: host_name ?? b.listing_title, amount_paise: b.amount_paise, note: `AMPERE-${b.id.slice(-6)}` }
+      ? { method: "UPI_DIRECT", payee_vpa: host_upi, payee_name: host_name ?? b.listing_title, amount_paise: b.amount_paise, note: `AMPPARK-${b.id.slice(-6)}` }
       : null,
     host_phone: live ? host_phone : null,
   };
