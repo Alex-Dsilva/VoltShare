@@ -134,12 +134,17 @@ class Strings {
 
   // Host onboarding
   static const onboardTitle = 'List your place';
-  static String stepOf(int n, int total, String name) => 'Step $n of $total · $name';
   static const stepWhere = 'Where is it?';
   static const stepWhat = 'What do you offer?';
   static const stepPhoto = 'Add a photo';
   static const stepPaid = 'How do you get paid?';
-  static const stepConfirm = 'Confirm and list';
+  static const stepSafety = 'Safety check';
+  static const stillNeeded = 'Still needed';
+  static const missingName = 'name of your place';
+  static const missingPin = 'pin on the map';
+  static const missingPhoto = 'photo of your place';
+  static const missingUpi = 'your UPI ID';
+  static const missingSafety = 'safety boxes';
   static const placeNameLabel = 'Name of your place';
   static const landmarkLabel = 'Landmark (optional)';
   static const addressLabel = 'Address (optional)';
@@ -164,11 +169,10 @@ class Strings {
   static const upiError = 'Enter a UPI ID like name@bank.';
   static const phoneLabel = 'Phone number (optional)';
   static const phoneError = 'Enter a 10-digit phone number.';
+  static const attestSocket = 'I have a heavy-duty 15A/16A socket with proper grounding/earthing.';
+  static const attestMcb = 'My socket is connected to a dedicated MCB fuse breaker.';
+  static const attestParking = 'I have a safe outdoor or porch area for parking.';
   static const attestConnection = 'My electricity connection allows me to charge other people’s vehicles.';
-  static const attestSafety =
-      'My socket is earthed, protected by an MCB/RCCB and weatherproofed, and I will keep it safe.';
-  static const back = 'Back';
-  static const next = 'Next';
   static const listMyPlace = 'List my place';
 
   // Explore

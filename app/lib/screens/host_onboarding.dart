@@ -44,7 +44,7 @@ Widget mapPinPicker(BuildContext context, LatLng center, LatLng? pin, ValueChang
   );
 }
 
-/// Five short steps to list a place: where, what, photo, how to get paid, confirm.
+/// One scrolling page to list a place: where, what, photo, how to get paid, safety.
 class HostOnboardingScreen extends StatefulWidget {
   const HostOnboardingScreen({
     super.key,
@@ -66,15 +66,12 @@ class HostOnboardingScreen extends StatefulWidget {
 }
 
 class _HostOnboardingScreenState extends State<HostOnboardingScreen> {
-  static const _lastStep = 4;
-
-  int _step = 0;
-
   final _title = TextEditingController();
   final _landmark = TextEditingController();
   final _address = TextEditingController();
   final _charging = TextEditingController(text: '40');
   final _parking = TextEditingController(text: '20');
+  final _overnight = TextEditingController();
   final _upi = TextEditingController();
   final _phone = TextEditingController();
 
@@ -91,8 +88,10 @@ class _HostOnboardingScreenState extends State<HostOnboardingScreen> {
   bool _uploading = false;
 
   bool _suggesting = false;
-  bool _attestConnection = false;
-  bool _attestSafety = false;
+  bool _okSocket = false;
+  bool _okMcb = false;
+  bool _okParking = false;
+  bool _okConnection = false;
   bool _submitting = false;
   String? _submitError;
 
@@ -104,7 +103,7 @@ class _HostOnboardingScreenState extends State<HostOnboardingScreen> {
 
   @override
   void dispose() {
-    for (final c in [_title, _landmark, _address, _charging, _parking, _upi, _phone]) {
+    for (final c in [_title, _landmark, _address, _charging, _parking, _overnight, _upi, _phone]) {
       c.dispose();
     }
     super.dispose();
@@ -143,18 +142,36 @@ class _HostOnboardingScreenState extends State<HostOnboardingScreen> {
     return p == null ? Strings.parkingLimit : parkingPriceError(p);
   }
 
+  /// The pass is optional, so an empty field is fine; only a price outside ₹150-₹300 is an error.
+  String? get _overnightError {
+    if (_service != ServiceType.both || _overnight.text.trim().isEmpty) return null;
+    final p = _paise(_overnight.text);
+    return p == null ? Strings.overnightLimit : overnightPriceError(p);
+  }
+
   bool get _upiOk => isUpiId(_upi.text.trim());
   bool get _phoneOk => _phone.text.trim().isEmpty || isPhone(_phone.text.trim());
 
-  bool get _canNext => switch (_step) {
-        0 => _title.text.trim().isNotEmpty && _pin != null,
-        1 => _chargingError == null && _parkingError == null,
-        2 => _photoUrl != null && !_uploading,
-        3 => _upiOk && _phoneOk,
-        _ => false,
-      };
+  /// Only the boxes for what the place offers are asked, and every one of them is required.
+  bool get _chargingSafe => !_service.offersCharging || (_okSocket && _okMcb && _okConnection);
+  bool get _parkingSafe => !_service.offersParking || _okParking;
 
-  bool get _canSubmit => _attestConnection && _attestSafety && !_submitting;
+  /// What the host still has to do, in words; price and phone mistakes show under their own fields instead.
+  List<String> get _missing => [
+        if (_title.text.trim().isEmpty) Strings.missingName,
+        if (_pin == null) Strings.missingPin,
+        if (_photoUrl == null || _uploading) Strings.missingPhoto,
+        if (!_upiOk) Strings.missingUpi,
+        if (!_chargingSafe || !_parkingSafe) Strings.missingSafety,
+      ];
+
+  bool get _canSubmit =>
+      _missing.isEmpty &&
+      _chargingError == null &&
+      _parkingError == null &&
+      _overnightError == null &&
+      _phoneOk &&
+      !_submitting;
 
   // ---- actions ----
 
@@ -221,12 +238,13 @@ class _HostOnboardingScreenState extends State<HostOnboardingScreen> {
         services: _service,
         chargingPaise: _paise(_charging.text) ?? 0,
         parkingPaise: _paise(_parking.text) ?? 0,
+        overnightPaise: _overnight.text.trim().isEmpty ? 0 : _paise(_overnight.text) ?? 0,
         socketType: _socket,
         photoUrl: _photoUrl!,
         upiId: _upi.text.trim(),
         phone: _phone.text.trim().isEmpty ? null : _phone.text.trim(),
-        attestConnection: true,
-        attestSafety: true,
+        attestConnection: _service.offersCharging && _okConnection,
+        attestSafety: _chargingSafe && _parkingSafe,
       ));
       if (mounted) widget.onDone(listing);
     } on Object catch (e) {
@@ -238,64 +256,57 @@ class _HostOnboardingScreenState extends State<HostOnboardingScreen> {
 
   // ---- build ----
 
-  static const _stepNames = [Strings.stepWhere, Strings.stepWhat, Strings.stepPhoto, Strings.stepPaid, Strings.stepConfirm];
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(title: const Text(Strings.onboardTitle)),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(Strings.stepOf(_step + 1, _lastStep + 1, _stepNames[_step]), style: theme.textTheme.titleMedium),
-            const SizedBox(height: 12),
-            switch (_step) {
-              0 => _where(theme),
-              1 => _what(theme),
-              2 => _photoStep(theme),
-              3 => _paid(theme),
-              _ => _confirm(theme),
-            },
-          ],
-        ),
-      ),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (_step > 0) ...[
-                OutlinedButton(
-                  key: const Key('back'),
-                  style: OutlinedButton.styleFrom(minimumSize: const Size(0, 52)),
-                  onPressed: () => setState(() => _step--),
-                  child: const Text(Strings.back),
+              _section(theme, Strings.stepWhere, _where(theme)),
+              _section(theme, Strings.stepWhat, _what(theme)),
+              _section(theme, Strings.stepPhoto, _photoStep(theme)),
+              _section(theme, Strings.stepPaid, _paid(theme)),
+              _section(theme, Strings.stepSafety, _safety(theme)),
+              if (_missing.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Text('${Strings.stillNeeded}: ${_missing.join(', ')}', style: theme.textTheme.bodyMedium),
                 ),
-                const SizedBox(width: 12),
-              ],
-              Expanded(
-                child: _step < _lastStep
-                    ? FilledButton(
-                        key: const Key('next'),
-                        style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-                        onPressed: _canNext ? () => setState(() => _step++) : null,
-                        child: const Text(Strings.next),
-                      )
-                    : FilledButton(
-                        key: const Key('submit'),
-                        style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-                        onPressed: _canSubmit ? _submit : null,
-                        child: _submitting
-                            ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                            : const Text(Strings.listMyPlace),
-                      ),
+              if (_submitError != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Text(_submitError!, style: TextStyle(color: theme.colorScheme.error)),
+                ),
+              FilledButton(
+                key: const Key('submit'),
+                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+                onPressed: _canSubmit ? _submit : null,
+                child: _submitting
+                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Text(Strings.listMyPlace),
               ),
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _section(ThemeData theme, String title, Widget body) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(header: true, child: Text(title, style: theme.textTheme.titleLarge)),
+          const SizedBox(height: 12),
+          body,
+        ],
       ),
     );
   }
@@ -385,6 +396,16 @@ class _HostOnboardingScreenState extends State<HostOnboardingScreen> {
             decoration: InputDecoration(labelText: Strings.parkingPriceLabel, errorText: _parkingError),
             onChanged: (_) => setState(() {}),
           ),
+        if (_service == ServiceType.both) ...[
+          const SizedBox(height: 12),
+          TextField(
+            key: const Key('overnight-field'),
+            controller: _overnight,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(labelText: Strings.overnightPriceLabel, errorText: _overnightError),
+            onChanged: (_) => setState(() {}),
+          ),
+        ],
       ],
     );
   }
@@ -460,43 +481,24 @@ class _HostOnboardingScreenState extends State<HostOnboardingScreen> {
     );
   }
 
-  Widget _confirm(ThemeData theme) {
+  Widget _safety(ThemeData theme) {
+    Widget box(String key, String text, bool value, void Function(bool) set) => CheckboxListTile(
+          key: Key(key),
+          controlAffinity: ListTileControlAffinity.leading,
+          contentPadding: EdgeInsets.zero,
+          value: value,
+          onChanged: (v) => setState(() => set(v ?? false)),
+          title: Text(text),
+        );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(_title.text.trim(), style: theme.textTheme.titleMedium),
-                if (_service.offersCharging) Text(Strings.chargingRate('₹${_charging.text.trim()}')),
-                if (_service.offersParking) Text(Strings.parkingRate('₹${_parking.text.trim()}')),
-                Text(_upi.text.trim()),
-              ],
-            ),
-          ),
-        ),
-        CheckboxListTile(
-          key: const Key('attest-connection'),
-          controlAffinity: ListTileControlAffinity.leading,
-          value: _attestConnection,
-          onChanged: (v) => setState(() => _attestConnection = v ?? false),
-          title: const Text(Strings.attestConnection),
-        ),
-        CheckboxListTile(
-          key: const Key('attest-safety'),
-          controlAffinity: ListTileControlAffinity.leading,
-          value: _attestSafety,
-          onChanged: (v) => setState(() => _attestSafety = v ?? false),
-          title: const Text(Strings.attestSafety),
-        ),
-        if (_submitError != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(_submitError!, style: TextStyle(color: theme.colorScheme.error)),
-          ),
+        if (_service.offersCharging) ...[
+          box('attest-socket', Strings.attestSocket, _okSocket, (v) => _okSocket = v),
+          box('attest-mcb', Strings.attestMcb, _okMcb, (v) => _okMcb = v),
+          box('attest-connection', Strings.attestConnection, _okConnection, (v) => _okConnection = v),
+        ],
+        if (_service.offersParking) box('attest-parking', Strings.attestParking, _okParking, (v) => _okParking = v),
       ],
     );
   }
