@@ -63,6 +63,11 @@ void main() {
     expect(l.available, isTrue);
   });
 
+  test('Listing knows whether the host confirmed the safety checks', () {
+    expect(Listing.fromJson(listingJson).safetyConfirmed, isFalse);
+    expect(Listing.fromJson({...listingJson, 'attest_safety': true}).safetyConfirmed, isTrue);
+  });
+
   test('Listing reads the optional distance and landmark', () {
     final l = Listing.fromJson({...listingJson, 'distance_km': 4.2, 'landmark': 'Opp. KMF dairy', 'latitude': 13});
     expect(l.distanceKm, 4.2);

@@ -14,6 +14,39 @@ class Strings {
   static const tabProfile = 'Profile';
   static const comingSoon = 'Coming soon';
 
+  // Station
+  static const bookButton = 'Book';
+  static const notTakingBookings = 'This place isn’t taking bookings right now.';
+  static const yourOwnPlace = 'This is your place.';
+  static const hostConfirmedSafety = 'Host confirmed: earthed socket, MCB/RCCB protection, weatherproof.';
+  static const recentReports = 'Recent reports';
+  static const noReports = 'No reports yet.';
+  static const reportWorking = 'Working';
+  static const reportBusy = 'Busy';
+  static const reportPowerCut = 'No electricity';
+  static const reportBrokenSocket = 'Broken socket';
+  static const reportPhantom = 'Phantom location';
+
+  // Booking
+  static const serviceBoth = 'Charging + parking';
+  static const serviceCharging = 'Charging only';
+  static const serviceParking = 'Parking only';
+  static const startLabel = 'Start';
+  static const durationLabel = 'How long';
+  static String hoursText(double h) => h == h.roundToDouble() ? '${h.toInt()} h' : '$h h';
+  static const vehicleLabel = 'Your EV (optional)';
+  static const regLabel = 'Vehicle registration number';
+  static const regError = 'Enter a valid number plate, for example KA01EV1234.';
+  static const agreeTerms = 'I agree to the Terms';
+  static const viewTerms = 'View terms';
+  static String estimateLine(int km, int percent, String amount) => '+$km km · +$percent% · $amount';
+  static String totalLine(String amount) => 'Total $amount';
+  static const confirmBooking = 'Confirm booking';
+  static const pickFuture = 'Pick a time in the future.';
+  static const bookedTitle = 'Booked!';
+  static String bookedBody(String amount) => 'Pay the host $amount by UPI. You’ll find the payment details under Bookings.';
+  static const done = 'Done';
+
   // Explore
   static const filterBoth = 'Both';
   static const filterCharging = 'Charging';

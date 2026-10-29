@@ -2,15 +2,18 @@ import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
 import '../api/models.dart';
+import '../auth/session.dart';
 import '../strings.dart';
 import '../util/location.dart';
 import 'explore.dart';
+import 'station.dart';
 
 /// The signed-in app: four tabs sharing one API client.
 class HomeShell extends StatefulWidget {
-  const HomeShell({super.key, required this.api, required this.location});
+  const HomeShell({super.key, required this.api, required this.location, required this.session});
 
   final ApiClient api;
+  final Session session;
   final LocationService location;
 
   @override
@@ -22,7 +25,18 @@ class _HomeShellState extends State<HomeShell> {
 
   void _open(Listing listing) {
     Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => Scaffold(appBar: AppBar(title: Text(listing.title))),
+      builder: (_) => StationScreen(
+        api: widget.api,
+        listing: listing,
+        session: widget.session,
+        // Task 10 replaces this with the real Terms screen.
+        onOpenTerms: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(Strings.comingSoon))),
+        // Back to the shell on the Bookings tab, where the payment details live.
+        onBooked: (_) {
+          Navigator.of(context).pop();
+          setState(() => _index = 1);
+        },
+      ),
     ));
   }
 

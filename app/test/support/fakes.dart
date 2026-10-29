@@ -119,3 +119,57 @@ Map<String, dynamic> listingJson(
       'host': {'id': hostId},
       'distance_km': ?distanceKm,
     };
+
+/// A vehicle as /api/ev/database returns it.
+const olaJson = {
+  'id': 'ola-s1-pro-gen2',
+  'category': '2W Scooter / Bike',
+  'brand': 'Ola Electric',
+  'modelName': 'Ola S1 Pro Gen 2 (4.0 kWh)',
+  'batteryCapacityKwh': 4.0,
+  'usableCapacityKwh': 3.8,
+  'socket15aMaxKw': 1.0,
+  'avgEfficiencyWhPerKm': 32,
+  'realWorldRangeKm': 135,
+};
+
+/// A booking as the API returns it to its driver.
+Map<String, dynamic> bookingJson({
+  String id = 'bk-1234567890',
+  int amountPaise = 6000,
+  String status = 'CONFIRMED',
+  String service = 'PARKING_AND_CHARGING',
+  String? paidConfirmedAt,
+  DateTime? start,
+  Map<String, dynamic>? payment,
+  String title = 'Sri Ganesh Dhaba',
+}) {
+  final s = (start ?? DateTime.utc(2026, 10, 30, 4, 30)).toUtc();
+  return {
+    'id': id,
+    'listing_id': 'l1',
+    'listing_title': title,
+    'listing_address': 'NH-275, Maddur',
+    'latitude': 12.58,
+    'longitude': 77.05,
+    'service_selected': service,
+    'start_at': s.toIso8601String(),
+    'end_at': s.add(const Duration(hours: 1)).toIso8601String(),
+    'duration_hours': 1,
+    'vehicle_reg': 'KA01EV1234',
+    'amount_paise': amountPaise,
+    'paid_confirmed_at': paidConfirmedAt,
+    'status': status,
+    'payment': status == 'CANCELLED' || status == 'NO_SHOW'
+        ? null
+        : (payment ??
+            {
+              'method': 'UPI_DIRECT',
+              'payee_vpa': 'ganesh@okaxis',
+              'payee_name': 'Sri Ganesh',
+              'amount_paise': amountPaise,
+              'note': 'AMPPARK-${id.substring(id.length - 6)}',
+            }),
+    'host_phone': status == 'CANCELLED' ? null : '9876543210',
+  };
+}

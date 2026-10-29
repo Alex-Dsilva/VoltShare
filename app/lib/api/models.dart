@@ -61,6 +61,7 @@ class Listing {
     this.lastPingedAt,
     this.landmark,
     this.distanceKm,
+    this.safetyConfirmed = false,
   });
 
   factory Listing.fromJson(Map<String, dynamic> j) => Listing(
@@ -83,6 +84,7 @@ class Listing {
         hostId: (j['host'] as Map<String, dynamic>)['id'] as String,
         landmark: _nonEmpty(j['landmark']),
         distanceKm: j['distance_km'] == null ? null : _double(j['distance_km']),
+        safetyConfirmed: j['attest_safety'] == true,
       );
 
   final String id;
@@ -104,6 +106,9 @@ class Listing {
   final String hostId;
   final String? landmark;
   final double? distanceKm;
+
+  /// True when the host ticked the electrical-safety confirmation while listing (seeded demo places never did).
+  final bool safetyConfirmed;
 }
 
 class ReportEntry {
