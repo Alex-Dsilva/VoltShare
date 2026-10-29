@@ -48,6 +48,7 @@ class _HostHomeScreenState extends State<HostHomeScreen> {
   List<HostBooking> _bookings = const [];
   String? _error;
   bool _loading = true;
+  bool _loaded = false; // once true, a failed refresh must not replace the page (it may hold a half-filled form)
   final _busy = <String>{};
 
   @override
@@ -71,9 +72,15 @@ class _HostHomeScreenState extends State<HostHomeScreen> {
       setState(() {
         _listings = results[0] as List<Listing>;
         _bookings = results[1] as List<HostBooking>;
+        _loaded = true;
       });
     } on Object catch (e) {
-      if (mounted) setState(() => _error = errorText(e));
+      if (!mounted) return;
+      if (_loaded) {
+        _snack(errorText(e));
+      } else {
+        setState(() => _error = errorText(e));
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }

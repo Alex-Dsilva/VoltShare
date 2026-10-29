@@ -102,6 +102,14 @@ void main() {
     expect(b.paidConfirmedAt, isNull);
   });
 
+  test('Booking parses when the host has no UPI ID or name (the payment block is there, the payee is not)', () {
+    final payment = {...(bookingJson['payment']! as Map<String, dynamic>), 'payee_vpa': null, 'payee_name': null};
+    final b = Booking.fromJson({...bookingJson, 'payment': payment});
+    expect(b.payment, isNotNull);
+    expect(b.payment!.payeeVpa, isNull);
+    expect(b.payment!.amountPaise, 6000);
+  });
+
   test('Booking parses with no payment (cancelled)', () {
     final b = Booking.fromJson({...bookingJson, 'payment': null, 'host_phone': null, 'status': 'CANCELLED'});
     expect(b.payment, isNull);

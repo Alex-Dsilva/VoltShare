@@ -265,6 +265,33 @@ void main() {
     expect(find.text(Strings.errGeneric), findsNothing);
   });
 
+  testWidgets('a failed refresh does not throw away a half-filled listing form', (tester) async {
+    final refresh = ValueNotifier<int>(0);
+    final server = _HostServer(listings: [], bookings: []);
+    await _pump(tester, server, refresh: refresh);
+    await tester.enterText(find.byKey(const Key('title-field')), 'Half typed');
+    await tester.pump();
+
+    server.failBookings = true;
+    refresh.value++; // the host left the tab and came back, and the network is bad
+    await tester.pumpAndSettle();
+
+    expect(find.widgetWithText(TextField, 'Half typed'), findsOneWidget);
+    expect(find.text(Strings.errGeneric), findsOneWidget, reason: 'the failure is still shown, in a snackbar');
+    expect(find.text(Strings.retry), findsNothing);
+  });
+
+  testWidgets('a failed refresh keeps the places on screen and says why', (tester) async {
+    final refresh = ValueNotifier<int>(0);
+    final server = _HostServer();
+    await _pump(tester, server, refresh: refresh);
+    server.failBookings = true;
+    refresh.value++;
+    await tester.pumpAndSettle();
+    expect(find.text('Sri Ganesh Dhaba'), findsWidgets);
+    expect(find.text(Strings.errGeneric), findsOneWidget);
+  });
+
   testWidgets('reloads when asked to refresh', (tester) async {
     final refresh = ValueNotifier<int>(0);
     final server = _HostServer();

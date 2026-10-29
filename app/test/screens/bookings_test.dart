@@ -82,6 +82,21 @@ _Fixture _live({String status = 'CONFIRMED', String? paidAt, int amount = 6000})
 
 
 void main() {
+  testWidgets('a host with no UPI ID does not break the list: the card says so and offers no Pay or Copy button', (tester) async {
+    final noUpi = {'method': 'UPI_DIRECT', 'payee_vpa': null, 'payee_name': null, 'amount_paise': 6000, 'note': 'AMPPARK-000001'};
+    final f = _Fixture(_Server([
+      bookingJson(id: 'bk-0000000001', title: 'No UPI place', payment: noUpi),
+      bookingJson(id: 'bk-0000000002', title: 'Fine place'),
+    ]));
+    await _pump(tester, f);
+    expect(find.text('No UPI place'), findsOneWidget);
+    expect(find.text('Fine place'), findsOneWidget);
+    expect(find.text(Strings.hostNoUpi), findsOneWidget);
+    expect(find.byKey(const Key('pay-host')), findsOneWidget, reason: 'only the booking whose host has a UPI ID');
+    expect(find.byKey(const Key('copy-upi')), findsOneWidget);
+    expect(find.text(Strings.errGeneric), findsNothing);
+  });
+
   testWidgets('shows the booking with the server\'s amount, service and host phone', (tester) async {
     await _pump(tester, _live(amount: 9999));
     expect(find.text('Sri Ganesh Dhaba'), findsOneWidget);

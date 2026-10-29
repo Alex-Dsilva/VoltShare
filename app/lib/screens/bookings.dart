@@ -100,21 +100,25 @@ class _BookingsScreenState extends State<BookingsScreen> {
 
   Future<void> _pay(Booking b) => _once(b, () async {
         final p = b.payment!;
+        final vpa = p.payeeVpa;
+        if (vpa == null) return; // the Pay button is not shown without one
         final link = upiUri(
-          vpa: p.payeeVpa,
+          vpa: vpa,
           name: p.payeeName.isEmpty ? b.listingTitle : p.payeeName,
           amountPaise: p.amountPaise,
           note: p.note,
         );
         if (!await widget.launch(Uri.parse(link))) {
-          await widget.copy(p.payeeVpa);
-          _snack(Strings.upiNotOpened(p.payeeVpa));
+          await widget.copy(vpa);
+          _snack(Strings.upiNotOpened(vpa));
         }
       });
 
   Future<void> _copy(Booking b) async {
-    await widget.copy(b.payment!.payeeVpa);
-    _snack(Strings.upiCopied(b.payment!.payeeVpa));
+    final vpa = b.payment?.payeeVpa;
+    if (vpa == null) return;
+    await widget.copy(vpa);
+    _snack(Strings.upiCopied(vpa));
   }
 
   Future<void> _checkIn(Booking b) => _once(b, () async {
@@ -211,6 +215,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
   Widget _card(ThemeData theme, Booking b) {
     final busy = _busy.contains(b.id);
     final live = b.payment != null;
+    final canPay = b.payment?.payeeVpa != null;
     final paid = b.paidConfirmedAt != null;
     final when = DateFormat('EEE d MMM, h:mm a').format(b.startAt.toLocal());
     return Card(
@@ -230,6 +235,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
             Text('${_serviceLabel(b.service)} · ${rupees(b.amountPaise)}'),
             if (b.listingAddress.isNotEmpty) Text(b.listingAddress, style: theme.textTheme.bodySmall),
             if (live && b.hostPhone != null) Text(Strings.hostPhoneLabel(b.hostPhone!)),
+            if (live && !canPay && !paid) Text(Strings.hostNoUpi, style: theme.textTheme.bodySmall),
             if (paid)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
@@ -246,14 +252,14 @@ class _BookingsScreenState extends State<BookingsScreen> {
                   spacing: 8,
                   runSpacing: 4,
                   children: [
-                    if (live && !paid)
+                    if (canPay && !paid)
                       FilledButton.icon(
                         key: const Key('pay-host'),
                         icon: const Icon(Icons.payments_outlined),
                         label: const Text(Strings.payHost),
                         onPressed: busy ? null : () => _pay(b),
                       ),
-                    if (live)
+                    if (canPay)
                       OutlinedButton(key: const Key('copy-upi'), onPressed: () => _copy(b), child: const Text(Strings.copyUpiId)),
                     if (b.status == 'CONFIRMED')
                       FilledButton.tonal(

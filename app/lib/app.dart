@@ -27,23 +27,32 @@ class AmpParkApp extends StatefulWidget {
 
 class _AmpParkAppState extends State<AmpParkApp> {
   late final Session _session = Session(widget.auth, widget.api);
+  final _navigatorKey = GlobalKey<NavigatorState>();
 
   @override
   void initState() {
     super.initState();
+    _session.addListener(_closePagesWhenSignedOut);
     _session.start();
   }
 
   @override
   void dispose() {
+    _session.removeListener(_closePagesWhenSignedOut);
     _session.dispose();
     super.dispose();
+  }
+
+  /// Sign-in is the home route, so pages and sheets pushed over the shell would otherwise stay on screen after a 401.
+  void _closePagesWhenSignedOut() {
+    if (!_session.signedIn) _navigatorKey.currentState?.popUntil((route) => route.isFirst);
   }
 
   @override
   Widget build(BuildContext context) {
     const seed = Color(0xFF00A86B);
     return MaterialApp(
+      navigatorKey: _navigatorKey,
       title: Strings.appName,
       theme: ThemeData(colorSchemeSeed: seed, useMaterial3: true),
       darkTheme: ThemeData(colorSchemeSeed: seed, brightness: Brightness.dark, useMaterial3: true),

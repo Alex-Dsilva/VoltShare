@@ -76,6 +76,7 @@ class Strings {
   static const yesCancel = 'Yes, cancel';
   static const keepBooking = 'Keep booking';
   static const hostConfirmedPayment = 'Host confirmed payment';
+  static const hostNoUpi = 'This host has not added a UPI ID yet. Call the host to arrange payment.';
   static String hostPhoneLabel(String phone) => 'Host phone: $phone';
   static String upiNotOpened(String vpa) => 'Couldn’t open a UPI app. UPI ID copied: $vpa';
   static String upiCopied(String vpa) => 'UPI ID copied: $vpa';

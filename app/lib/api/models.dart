@@ -159,14 +159,16 @@ class Payment {
 
   factory Payment.fromJson(Map<String, dynamic> j) => Payment(
         method: j['method'] as String,
-        payeeVpa: j['payee_vpa'] as String,
+        payeeVpa: j['payee_vpa'] as String?,
         payeeName: (j['payee_name'] as String?) ?? '',
         amountPaise: _int(j['amount_paise']),
         note: j['note'] as String,
       );
 
   final String method;
-  final String payeeVpa;
+
+  /// Null when the host never added a UPI ID (or deleted their account): there is nothing to pay to.
+  final String? payeeVpa;
   final String payeeName;
   final int amountPaise;
   final String note;

@@ -74,6 +74,33 @@ void main() {
     expect(speaker.spokenTexts.last, 'From a sheet');
   });
 
+  testWidgets('an expired session closes every page and sheet opened over the shell and shows sign-in', (tester) async {
+    final auth = FakeAuthService()..setSignedIn(true);
+    var expired = false;
+    final api = apiWith((r) async {
+      if (expired) return jsonResponse({'error': 'unauthorized'}, 401);
+      return r.url.path == '/api/me' ? jsonResponse(profileJson) : jsonResponse({'count': 0, 'listings': []});
+    }, auth);
+    await tester.pumpWidget(AmpParkApp(config: _config, auth: auth, api: api, location: FakeLocation()));
+    await tester.pumpAndSettle();
+
+    final shell = tester.element(find.byKey(const Key('home-shell')));
+    unawaited(Navigator.of(shell).push(MaterialPageRoute<void>(builder: (_) => const Scaffold(body: Text('a station page')))));
+    await tester.pumpAndSettle();
+    unawaited(showModalBottomSheet<void>(context: tester.element(find.text('a station page')), builder: (_) => const Text('a booking sheet')));
+    await tester.pumpAndSettle();
+    expect(find.text('a booking sheet'), findsOneWidget);
+
+    expired = true;
+    await expectLater(api.vehicles(), throwsA(anything));
+    await tester.pumpAndSettle();
+
+    expect(find.text('a booking sheet'), findsNothing);
+    expect(find.text('a station page'), findsNothing);
+    expect(find.text(Strings.signInWithGoogle), findsOneWidget);
+    expect(find.text(Strings.errUnauthorized), findsOneWidget);
+  });
+
   testWidgets('without a speaker the app still runs and the Listen button does nothing', (tester) async {
     final auth = FakeAuthService();
     final api = apiWith((r) async => jsonResponse({'count': 0, 'listings': []}), auth);
