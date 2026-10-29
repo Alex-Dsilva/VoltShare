@@ -47,6 +47,28 @@ class Strings {
   static String bookedBody(String amount) => 'Pay the host $amount by UPI. You’ll find the payment details under Bookings.';
   static const done = 'Done';
 
+  // Bookings
+  static const bookingsTitle = 'Your bookings';
+  static const upcoming = 'Upcoming';
+  static const past = 'Past';
+  static const noBookings = 'No bookings yet. Find a place on the Explore tab.';
+  static const payHost = 'Pay host';
+  static const copyUpiId = 'Copy UPI ID';
+  static const imHere = 'I’m here';
+  static const cancelBooking = 'Cancel booking';
+  static const cancelConfirmTitle = 'Cancel this booking?';
+  static const yesCancel = 'Yes, cancel';
+  static const keepBooking = 'Keep booking';
+  static const hostConfirmedPayment = 'Host confirmed payment';
+  static String hostPhoneLabel(String phone) => 'Host phone: $phone';
+  static String upiNotOpened(String vpa) => 'Couldn’t open a UPI app. UPI ID copied: $vpa';
+  static String upiCopied(String vpa) => 'UPI ID copied: $vpa';
+  static const statusConfirmed = 'Confirmed';
+  static const statusCheckedIn = 'Checked in';
+  static const statusCompleted = 'Completed';
+  static const statusNoShow = 'No-show';
+  static const statusCancelled = 'Cancelled';
+
   // Explore
   static const filterBoth = 'Both';
   static const filterCharging = 'Charging';

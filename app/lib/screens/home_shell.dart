@@ -5,6 +5,8 @@ import '../api/models.dart';
 import '../auth/session.dart';
 import '../strings.dart';
 import '../util/location.dart';
+import '../util/platform_actions.dart';
+import 'bookings.dart';
 import 'explore.dart';
 import 'station.dart';
 
@@ -22,6 +24,18 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   int _index = 0;
+  final _bookingsRefresh = ValueNotifier<int>(0);
+
+  @override
+  void dispose() {
+    _bookingsRefresh.dispose();
+    super.dispose();
+  }
+
+  void _goTo(int index) {
+    setState(() => _index = index);
+    if (index == 1) _bookingsRefresh.value++; // show the latest bookings and payment state
+  }
 
   void _open(Listing listing) {
     Navigator.of(context).push(MaterialPageRoute<void>(
@@ -34,7 +48,7 @@ class _HomeShellState extends State<HomeShell> {
         // Back to the shell on the Bookings tab, where the payment details live.
         onBooked: (_) {
           Navigator.of(context).pop();
-          setState(() => _index = 1);
+          _goTo(1);
         },
       ),
     ));
@@ -47,14 +61,14 @@ class _HomeShellState extends State<HomeShell> {
         index: _index,
         children: [
           ExploreScreen(api: widget.api, location: widget.location, onOpen: _open),
-          const _Soon(Strings.tabBookings),
+          BookingsScreen(api: widget.api, launch: launchExternal, copy: copyToClipboard, refresh: _bookingsRefresh),
           const _Soon(Strings.tabHost),
           const _Soon(Strings.tabProfile),
         ],
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
-        onDestinationSelected: (i) => setState(() => _index = i),
+        onDestinationSelected: _goTo,
         destinations: const [
           NavigationDestination(icon: Icon(Icons.explore_outlined), selectedIcon: Icon(Icons.explore), label: Strings.tabExplore),
           NavigationDestination(icon: Icon(Icons.event_outlined), selectedIcon: Icon(Icons.event), label: Strings.tabBookings),
