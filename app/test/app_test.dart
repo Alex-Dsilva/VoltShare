@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:amppark/app.dart';
 import 'package:amppark/config.dart';
 import 'package:amppark/strings.dart';
+import 'package:amppark/widgets/listen_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -50,6 +53,35 @@ void main() {
     await tester.tap(find.text(Strings.tabBookings));
     await tester.pumpAndSettle();
     expect(find.text(Strings.bookingsTitle), findsOneWidget);
+  });
+
+  testWidgets('the speaker reaches the first screen and every page or sheet opened over it', (tester) async {
+    final speaker = FakeSpeaker();
+    final auth = FakeAuthService();
+    final api = apiWith((r) async => jsonResponse({'count': 0, 'listings': []}), auth);
+    await tester.pumpWidget(AmpParkApp(config: _config, auth: auth, api: api, location: FakeLocation(), speaker: speaker));
+    await tester.pump();
+    await tester.tap(find.byType(ListenButton));
+    await tester.pump();
+    expect(speaker.spokenTexts, [Strings.signInSpoken]);
+
+    // A bottom sheet sits under the navigator, so the scope must sit above it.
+    final context = tester.element(find.byType(Scaffold).first);
+    unawaited(showModalBottomSheet<void>(context: context, builder: (_) => const ListenButton(text: 'From a sheet')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(ListenButton).last);
+    await tester.pump();
+    expect(speaker.spokenTexts.last, 'From a sheet');
+  });
+
+  testWidgets('without a speaker the app still runs and the Listen button does nothing', (tester) async {
+    final auth = FakeAuthService();
+    final api = apiWith((r) async => jsonResponse({'count': 0, 'listings': []}), auth);
+    await tester.pumpWidget(AmpParkApp(config: _config, auth: auth, api: api, location: FakeLocation()));
+    await tester.pump();
+    await tester.tap(find.byType(ListenButton));
+    await tester.pump();
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('an expired session returns to sign-in with the notice', (tester) async {

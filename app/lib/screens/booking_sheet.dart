@@ -10,7 +10,11 @@ import '../strings.dart';
 import '../util/errors.dart';
 import '../util/estimate.dart';
 import '../util/money.dart';
+import '../util/service_icons.dart';
 import '../util/validators.dart';
+import '../widgets/listen_button.dart';
+import '../widgets/service_tile.dart';
+import 'station_card.dart';
 
 /// The booking form: what, when, how long, which vehicle, and the Terms. Shown inside a modal sheet.
 class BookingSheet extends StatefulWidget {
@@ -115,15 +119,18 @@ class _BookingSheetState extends State<BookingSheet> {
         ServiceType.overnight => Strings.serviceOvernight,
       };
 
-  String _summary() {
-    final amount = rupees(bookingAmountPaise(widget.listing, _service, _hours));
+  /// What the chosen EV gains in this time, when an EV is chosen and the booking includes charging.
+  String? _estimate() {
     final v = _vehicle;
-    if (v != null && _service.offersCharging) {
-      final e = chargeEstimate(v, _hours);
-      return Strings.estimateLine(e.rangeKm.round(), e.batteryPercent.round(), amount);
-    }
-    return Strings.totalLine(amount);
+    if (v == null || !_service.offersCharging) return null;
+    final e = chargeEstimate(v, _hours);
+    return Strings.estimateLine(e.rangeKm.round(), e.batteryPercent.round());
   }
+
+  String _total() => Strings.totalLine(rupees(bookingAmountPaise(widget.listing, _service, _hours)));
+
+  /// What the Listen button says: the place, its rates, and what this booking costs.
+  String _spoken() => [widget.listing.title, ratesText(widget.listing), ?_estimate(), _total()].join('. ');
 
   Future<void> _pickStart() async {
     final now = widget.now();
@@ -217,18 +224,21 @@ class _BookingSheetState extends State<BookingSheet> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(widget.listing.title, style: theme.textTheme.titleLarge),
-        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(child: Text(widget.listing.title, style: theme.textTheme.titleLarge)),
+            ListenButton(text: _spoken()),
+          ],
+        ),
+        const SizedBox(height: 4),
         if (_options.length > 1)
-          Wrap(
-            spacing: 8,
-            children: [
-              for (final s in _options)
-                ChoiceChip(label: Text(_serviceLabel(s)), selected: _service == s, onSelected: (_) => _select(s)),
-            ],
-          )
+          ServiceTiles(options: [for (final s in _options) (s, _serviceLabel(s))], selected: _service, onSelected: _select)
         else
-          Text(_serviceLabel(_service), style: theme.textTheme.titleMedium),
+          Row(children: [
+            Icon(serviceIcon(_service), color: theme.colorScheme.primary),
+            const SizedBox(width: 8),
+            Text(_serviceLabel(_service), style: theme.textTheme.titleMedium),
+          ]),
         ListTile(
           contentPadding: EdgeInsets.zero,
           title: const Text(Strings.startLabel),
@@ -252,7 +262,17 @@ class _BookingSheetState extends State<BookingSheet> {
             initialValue: _vehicle,
             isExpanded: true,
             decoration: const InputDecoration(labelText: Strings.vehicleLabel),
-            items: [for (final v in _vehicles) DropdownMenuItem(value: v, child: Text(v.modelName, overflow: TextOverflow.ellipsis))],
+            items: [
+              for (final v in _vehicles)
+                DropdownMenuItem(
+                  value: v,
+                  child: Row(children: [
+                    Icon(vehicleIcon(v.category), size: 22),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text(v.modelName, overflow: TextOverflow.ellipsis)),
+                  ]),
+                ),
+            ],
             onChanged: (v) => setState(() => _vehicle = v),
           ),
           const SizedBox(height: 12),
@@ -265,7 +285,23 @@ class _BookingSheetState extends State<BookingSheet> {
           onChanged: (_) => setState(() {}),
         ),
         const SizedBox(height: 12),
-        Text(_summary(), style: theme.textTheme.titleMedium),
+        if (_estimate() case final estimate?) Text(estimate, style: theme.textTheme.bodyLarge),
+        Text(_total(), style: theme.textTheme.titleMedium),
+        const SizedBox(height: 8),
+        if (_service.offersCharging)
+          Container(
+            margin: const EdgeInsets.only(bottom: 4),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: theme.colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(8)),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(Icons.info_outline, size: 20),
+                const SizedBox(width: 8),
+                Expanded(child: Text(Strings.waiverBanner, style: theme.textTheme.bodySmall)),
+              ],
+            ),
+          ),
         Row(
           children: [
             Checkbox(key: const Key('terms-check'), value: _terms, onChanged: (v) => setState(() => _terms = v ?? false)),

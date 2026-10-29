@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'api/api_client.dart';
+import 'audio/speaker.dart';
 import 'auth/auth_service.dart';
 import 'auth/session.dart';
 import 'config.dart';
@@ -10,12 +11,15 @@ import 'strings.dart';
 import 'util/location.dart';
 
 class AmpParkApp extends StatefulWidget {
-  const AmpParkApp({super.key, required this.config, required this.auth, required this.api, required this.location});
+  const AmpParkApp({super.key, required this.config, required this.auth, required this.api, required this.location, this.speaker});
 
   final AppConfig config;
   final AuthService auth;
   final ApiClient api;
   final LocationService location;
+
+  /// Reads Listen buttons aloud; without one they do nothing.
+  final Speaker? speaker;
 
   @override
   State<AmpParkApp> createState() => _AmpParkAppState();
@@ -43,6 +47,8 @@ class _AmpParkAppState extends State<AmpParkApp> {
       title: Strings.appName,
       theme: ThemeData(colorSchemeSeed: seed, useMaterial3: true),
       darkTheme: ThemeData(colorSchemeSeed: seed, brightness: Brightness.dark, useMaterial3: true),
+      // Above the navigator, so pages and bottom sheets opened later can speak too.
+      builder: (context, child) => widget.speaker == null ? child! : SpeakerScope(speaker: widget.speaker!, child: child!),
       home: ListenableBuilder(
         listenable: _session,
         builder: (context, _) => _session.signedIn

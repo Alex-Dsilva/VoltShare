@@ -8,6 +8,8 @@ import '../strings.dart';
 import '../util/badge_style.dart';
 import '../util/errors.dart';
 import '../util/report_labels.dart';
+import '../util/service_icons.dart';
+import '../widgets/listen_button.dart';
 import 'booking_sheet.dart';
 import 'report_sheet.dart';
 import 'station_card.dart';
@@ -95,7 +97,11 @@ class _StationScreenState extends State<StationScreen> {
     final theme = Theme.of(context);
     final badge = badgeStyle(_listing.verificationBadge);
     return Scaffold(
-      appBar: AppBar(title: Text(_listing.title)),
+      appBar: AppBar(title: Text(_listing.title), actions: [
+        ListenButton(
+          text: '${_listing.title}. ${ratesText(_listing)}. ${Strings.reliablePercent((_listing.reliabilityScore * 100).round())}',
+        ),
+      ]),
       body: ListView(
         padding: const EdgeInsets.only(bottom: 24),
         children: [
@@ -124,7 +130,11 @@ class _StationScreenState extends State<StationScreen> {
                     ]),
                   ),
                 const SizedBox(height: 12),
-                Text(ratesText(_listing), style: theme.textTheme.titleMedium),
+                Row(children: [
+                  Icon(serviceIcon(_listing.services), size: 28, color: theme.colorScheme.primary),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(ratesText(_listing), style: theme.textTheme.titleMedium)),
+                ]),
                 const SizedBox(height: 4),
                 Text('${_listing.socketType} · ${Strings.reliablePercent((_listing.reliabilityScore * 100).round())}'),
                 if (_listing.safetyConfirmed) ...[

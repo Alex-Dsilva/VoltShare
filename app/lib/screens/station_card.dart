@@ -4,6 +4,7 @@ import '../api/models.dart';
 import '../strings.dart';
 import '../util/badge_style.dart';
 import '../util/money.dart';
+import '../util/service_icons.dart';
 
 /// "₹35.00/hr charging + ₹25.00/hr parking · ₹250.00 overnight pass", leaving out what the place does not offer.
 String ratesText(Listing l) {
@@ -55,7 +56,11 @@ class StationCard extends StatelessWidget {
                 Text(listing.address, style: theme.textTheme.bodySmall),
               ],
               const SizedBox(height: 8),
-              Text(ratesText(listing), style: theme.textTheme.bodyLarge),
+              Row(children: [
+                Icon(serviceIcon(listing.services), size: 24, color: theme.colorScheme.primary),
+                const SizedBox(width: 8),
+                Expanded(child: Text(ratesText(listing), style: theme.textTheme.bodyLarge)),
+              ]),
               const SizedBox(height: 6),
               Row(
                 children: [

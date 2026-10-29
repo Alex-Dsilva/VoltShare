@@ -4,6 +4,9 @@ import 'package:amppark/api/models.dart';
 import 'package:amppark/auth/session.dart';
 import 'package:amppark/screens/booking_sheet.dart';
 import 'package:amppark/strings.dart';
+import 'package:amppark/util/service_icons.dart';
+import 'package:amppark/widgets/listen_button.dart';
+import 'package:amppark/widgets/service_tile.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -18,6 +21,7 @@ Future<void> _pump(
   Listing? listing,
   VoidCallback? onTerms,
   void Function(Booking)? onBooked,
+  FakeSpeaker? speaker,
 }) async {
   tester.view.physicalSize = const Size(900, 2600);
   tester.view.devicePixelRatio = 1;
@@ -27,14 +31,17 @@ Future<void> _pump(
   final session = Session(auth, api);
   await session.start();
   await tester.pumpWidget(MaterialApp(
-    home: Scaffold(
-      body: BookingSheet(
-        api: api,
-        listing: listing ?? Listing.fromJson(listingJson('l1', 'Sri Ganesh Dhaba')),
-        session: session,
-        onBooked: onBooked ?? (_) {},
-        onOpenTerms: onTerms ?? () {},
-        now: () => _noon,
+    home: withSpeaker(
+      speaker ?? FakeSpeaker(),
+      Scaffold(
+        body: BookingSheet(
+          api: api,
+          listing: listing ?? Listing.fromJson(listingJson('l1', 'Sri Ganesh Dhaba')),
+          session: session,
+          onBooked: onBooked ?? (_) {},
+          onOpenTerms: onTerms ?? () {},
+          now: () => _noon,
+        ),
       ),
     ),
   ));
@@ -165,12 +172,115 @@ void main() {
     final backend = FakeBackend()..profile = {...profileJson, 'vehicle_reg': 'KA01EV1234', 'ev_model': olaJson['modelName']};
     await _pump(tester, backend);
     expect(find.widgetWithText(TextField, 'KA01EV1234'), findsOneWidget);
-    expect(find.text('+31 km · +26% · ₹60.00'), findsOneWidget);
+    expect(find.text('+31 km · +26%'), findsOneWidget);
+    expect(find.text(Strings.totalLine('₹60.00')), findsOneWidget);
   });
 
   testWidgets('without a chosen EV only the total is shown', (tester) async {
     await _pump(tester, _backendWithPlate());
-    expect(find.text('Total ₹60.00'), findsOneWidget);
+    expect(find.text('Facility usage & short-term parking licence fee: ₹60.00'), findsOneWidget);
+    expect(find.textContaining(' km'), findsNothing);
+  });
+
+  testWidgets('what the driver pays is a facility fee, never electricity, before and after booking', (tester) async {
+    final backend = _backendWithPlate()..bookAmountPaise = 6000;
+    await _pump(tester, backend);
+    final electricity = find.textContaining(RegExp('electricity', caseSensitive: false));
+    expect(find.textContaining('licence fee'), findsOneWidget);
+    expect(electricity, findsNothing);
+    await _tickTerms(tester);
+    await tester.tap(find.byKey(const Key('confirm')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('licence fee'), findsOneWidget);
+    expect(electricity, findsNothing);
+  });
+
+  testWidgets('the waiver banner is shown, word for word, above the Terms checkbox, and is not a checkbox', (tester) async {
+    await _pump(tester, _backendWithPlate());
+    expect(
+      Strings.waiverBanner,
+      'This is a peer-to-peer community listing. Hosts provide socket access “as-is”. '
+      'The platform and host assume no liability for grid voltage drops or slow charging speeds.',
+    );
+    expect(find.text(Strings.waiverBanner), findsOneWidget);
+    expect(tester.getTopLeft(find.text(Strings.waiverBanner)).dy, lessThan(tester.getTopLeft(find.byKey(const Key('terms-check'))).dy));
+    expect(find.ancestor(of: find.text(Strings.waiverBanner), matching: find.byType(Checkbox)), findsNothing);
+    expect(find.ancestor(of: find.text(Strings.waiverBanner), matching: find.byType(CheckboxListTile)), findsNothing);
+    expect(_confirm(tester).onPressed, isNull, reason: 'reading the banner is not agreeing to the Terms');
+  });
+
+  testWidgets('a parking-only booking is not shown a waiver about sockets', (tester) async {
+    final listing = Listing.fromJson(listingJson('l1', 'Bay', services: 'PARKING_ONLY', charging: 0, parking: 2000));
+    await _pump(tester, _backendWithPlate(), listing: listing);
+    expect(find.text(Strings.waiverBanner), findsNothing);
+  });
+
+  testWidgets('choosing parking only on a place with both hides the socket waiver, choosing both brings it back', (tester) async {
+    await _pump(tester, _backendWithPlate());
+    await tester.tap(find.text(Strings.serviceParking));
+    await tester.pump();
+    expect(find.text(Strings.waiverBanner), findsNothing);
+    await tester.tap(find.text(Strings.serviceBoth));
+    await tester.pump();
+    expect(find.text(Strings.waiverBanner), findsOneWidget);
+  });
+
+  testWidgets('the service choice is large icon tiles, one selected with a check', (tester) async {
+    await _pump(tester, _backendWithPlate());
+    expect(find.byType(ServiceTile), findsNWidgets(3));
+    expect(find.byIcon(serviceIcon(ServiceType.charging)), findsOneWidget);
+    expect(find.byIcon(serviceIcon(ServiceType.parking)), findsOneWidget);
+    expect(find.byIcon(Icons.check_circle), findsOneWidget);
+    await tester.tap(find.text(Strings.serviceParking));
+    await tester.pump();
+    expect(find.descendant(of: find.widgetWithText(ServiceTile, Strings.serviceParking), matching: find.byIcon(Icons.check_circle)), findsOneWidget);
+    expect(find.text(Strings.totalLine('₹25.00')), findsOneWidget);
+  });
+
+  testWidgets('with a pass there are four tiles, and the pass tile has the night icon', (tester) async {
+    await _pump(tester, _backendWithPlate(), listing: Listing.fromJson(listingJson('l1', 'Sri Ganesh Dhaba', overnight: 25000)));
+    expect(find.byType(ServiceTile), findsNWidgets(4));
+    expect(find.byIcon(serviceIcon(ServiceType.overnight)), findsOneWidget);
+  });
+
+  testWidgets('a place offering one service shows its icon and name, not a choice', (tester) async {
+    final listing = Listing.fromJson(listingJson('l1', 'Bay', services: 'PARKING_ONLY', charging: 0, parking: 2000));
+    await _pump(tester, _backendWithPlate(), listing: listing);
+    expect(find.byType(ServiceTile), findsNothing);
+    expect(find.byIcon(serviceIcon(ServiceType.parking)), findsOneWidget);
+    expect(find.text(Strings.serviceParking), findsOneWidget);
+  });
+
+  testWidgets('the chosen EV is shown with a scooter, rickshaw, car or truck icon', (tester) async {
+    for (final (category, icon) in [
+      ('2W Scooter / Bike', Icons.two_wheeler),
+      ('3W Auto / Cargo', Icons.electric_rickshaw),
+      ('4W Passenger Car', Icons.directions_car),
+      ('Light Commercial Vehicle (LCV)', Icons.local_shipping),
+    ]) {
+      final backend = FakeBackend()
+        ..vehicles = [{...olaJson, 'category': category}]
+        ..profile = {...profileJson, 'vehicle_reg': 'KA01EV1234', 'ev_model': olaJson['modelName']};
+      await _pump(tester, backend);
+      expect(find.descendant(of: find.byKey(const Key('vehicle-field')), matching: find.byIcon(icon)), findsOneWidget, reason: category);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('the Listen button reads the place, its rates and the total, and follows the choice', (tester) async {
+    final speaker = FakeSpeaker();
+    await _pump(tester, _backendWithPlate(), speaker: speaker);
+    await tester.tap(find.byType(ListenButton));
+    await tester.pump();
+    expect(speaker.spokenTexts.single, contains('Sri Ganesh Dhaba'));
+    expect(speaker.spokenTexts.single, contains('35 rupees per hour charging'));
+    expect(speaker.spokenTexts.single, contains('licence fee: 60 rupees'));
+
+    await tester.tap(find.text(Strings.serviceParking));
+    await tester.pump();
+    await tester.tap(find.byType(ListenButton));
+    await tester.pump();
+    expect(speaker.spokenTexts.last, contains('licence fee: 25 rupees'));
   });
 
   testWidgets('the Terms link calls back', (tester) async {
@@ -253,7 +363,8 @@ void main() {
     await _pump(tester, backend, listing: passListing());
     await tester.tap(find.text(Strings.serviceOvernight));
     await tester.pump();
-    expect(find.text('+119 km · +100% · ₹250.00'), findsOneWidget);
+    expect(find.text('+119 km · +100%'), findsOneWidget);
+    expect(find.text(Strings.totalLine('₹250.00')), findsOneWidget);
   });
 
   testWidgets('switching back from the pass restores the hourly range and start', (tester) async {

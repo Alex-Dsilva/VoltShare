@@ -11,6 +11,8 @@ import '../util/location.dart';
 import '../util/money.dart';
 import '../util/photo_upload.dart';
 import '../util/validators.dart';
+import '../widgets/listen_button.dart';
+import '../widgets/service_tile.dart';
 
 const _defaultCenter = LatLng(12.9716, 77.5946); // Bengaluru, used when there is no GPS fix
 const _maxPhotoBytes = 5000000; // the server's limit
@@ -260,7 +262,7 @@ class _HostOnboardingScreenState extends State<HostOnboardingScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text(Strings.onboardTitle)),
+      appBar: AppBar(title: const Text(Strings.onboardTitle), actions: const [ListenButton(text: Strings.onboardSpoken)]),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
@@ -344,16 +346,18 @@ class _HostOnboardingScreenState extends State<HostOnboardingScreen> {
   }
 
   Widget _what(ThemeData theme) {
-    Widget serviceChip(ServiceType s, String label) =>
-        ChoiceChip(label: Text(label), selected: _service == s, onSelected: (_) => setState(() => _service = s));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Wrap(spacing: 8, children: [
-          serviceChip(ServiceType.both, Strings.serviceBoth),
-          serviceChip(ServiceType.charging, Strings.serviceCharging),
-          serviceChip(ServiceType.parking, Strings.serviceParking),
-        ]),
+        ServiceTiles(
+          options: const [
+            (ServiceType.both, Strings.serviceBoth),
+            (ServiceType.charging, Strings.serviceCharging),
+            (ServiceType.parking, Strings.serviceParking),
+          ],
+          selected: _service,
+          onSelected: (s) => setState(() => _service = s),
+        ),
         const SizedBox(height: 12),
         if (_service.offersCharging) ...[
           TextField(

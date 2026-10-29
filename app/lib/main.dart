@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import 'api/api_client.dart';
 import 'app.dart';
+import 'audio/speaker.dart';
 import 'auth/auth_service.dart';
 import 'auth/dev_auth_service.dart';
 import 'auth/firebase_auth_service.dart';
@@ -24,5 +25,6 @@ Future<void> main() async {
     auth: auth,
     api: ApiClient(baseUrl: config.apiBase, auth: auth),
     location: GeolocatorLocationService(),
+    speaker: TtsSpeaker(),
   ));
 }

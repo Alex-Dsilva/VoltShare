@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../auth/auth_service.dart';
 import '../strings.dart';
 import '../util/errors.dart';
+import '../widgets/listen_button.dart';
 
 class SignInScreen extends StatefulWidget {
   const SignInScreen({super.key, required this.auth, required this.showDevSignIn, this.notice});
@@ -46,11 +47,20 @@ class _SignInScreenState extends State<SignInScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Icon(Icons.ev_station, size: 72, color: theme.colorScheme.primary, semanticLabel: Strings.appName),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      for (final icon in [Icons.power, Icons.directions_car, Icons.two_wheeler]) ...[
+                        Icon(icon, size: 56, color: theme.colorScheme.primary),
+                        if (icon != Icons.two_wheeler) const SizedBox(width: 20),
+                      ],
+                    ],
+                  ),
                   const SizedBox(height: 12),
                   Text(Strings.appName, textAlign: TextAlign.center, style: theme.textTheme.headlineMedium),
                   const SizedBox(height: 8),
                   Text(Strings.signInTagline, textAlign: TextAlign.center, style: theme.textTheme.bodyLarge),
+                  const Center(child: ListenButton(text: Strings.signInSpoken)),
                   if (widget.notice != null) ...[
                     const SizedBox(height: 16),
                     Text(widget.notice!, textAlign: TextAlign.center, style: theme.textTheme.bodyMedium),

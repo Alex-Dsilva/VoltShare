@@ -2,11 +2,34 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:amppark/api/api_client.dart';
+import 'package:amppark/audio/speaker.dart';
 import 'package:amppark/auth/auth_service.dart';
 import 'package:amppark/util/location.dart';
+import 'package:flutter/widgets.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:latlong2/latlong.dart';
+
+/// Records what it was asked to say; speaking lasts until the test completes [gate].
+class FakeSpeaker implements Speaker {
+  final spokenTexts = <String>[];
+  var stops = 0;
+  Completer<void>? gate;
+
+  @override
+  Future<void> speak(String text) {
+    spokenTexts.add(text);
+    return gate?.future ?? Future.value();
+  }
+
+  @override
+  Future<void> stop() async {
+    stops++;
+  }
+}
+
+/// Puts [speaker] above [child] the way the app does, so Listen buttons can be tapped in a test.
+Widget withSpeaker(FakeSpeaker speaker, Widget child) => SpeakerScope(speaker: speaker, child: child);
 
 /// An AuthService the test controls by hand.
 class FakeAuthService implements AuthService {

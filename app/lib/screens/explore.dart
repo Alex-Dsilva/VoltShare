@@ -9,6 +9,8 @@ import '../strings.dart';
 import '../util/badge_style.dart';
 import '../util/errors.dart';
 import '../util/location.dart';
+import '../util/service_icons.dart';
+import '../widgets/listen_button.dart';
 import 'station_card.dart';
 
 const _defaultCenter = LatLng(12.9716, 77.5946); // Bengaluru, used when location is unavailable
@@ -94,8 +96,20 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   Widget _chip(String label, ServiceType? value) => Padding(
         padding: const EdgeInsets.only(right: 8),
-        child: ChoiceChip(label: Text(label), selected: _filter == value, onSelected: (_) => _setFilter(value)),
+        child: ChoiceChip(
+          avatar: Icon(serviceIcon(value ?? ServiceType.both)),
+          label: Text(label),
+          selected: _filter == value,
+          onSelected: (_) => _setFilter(value),
+        ),
       );
+
+  /// What the Listen button says: how many places, and the first few with their rates.
+  String get _spoken {
+    if (_listings.isEmpty) return Strings.emptyStations;
+    final first = _listings.take(3).map((l) => '${l.title}, ${ratesText(l)}').join('. ');
+    return '${Strings.placesFound(_listings.length)} $first';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -107,10 +121,17 @@ class _ExploreScreenState extends State<ExploreScreen> {
             padding: const EdgeInsets.fromLTRB(12, 8, 4, 0),
             child: Row(
               children: [
-                _chip(Strings.filterBoth, null),
-                _chip(Strings.filterCharging, ServiceType.charging),
-                _chip(Strings.filterParking, ServiceType.parking),
-                const Spacer(),
+                Expanded(
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(children: [
+                      _chip(Strings.filterBoth, null),
+                      _chip(Strings.filterCharging, ServiceType.charging),
+                      _chip(Strings.filterParking, ServiceType.parking),
+                    ]),
+                  ),
+                ),
+                ListenButton(text: _spoken),
                 IconButton(
                   tooltip: _showMap ? Strings.showList : Strings.showMap,
                   icon: Icon(_showMap ? Icons.list : Icons.map_outlined),

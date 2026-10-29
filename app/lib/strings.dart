@@ -5,7 +5,11 @@ class Strings {
   // Sign-in
   static const signInTagline = 'Find and share EV charging and parking.';
   static const signInWithGoogle = 'Continue with Google';
+  static const signInSpoken = 'Welcome to $appName. $signInTagline Tap $signInWithGoogle to start.';
   static const continueAsDev = 'Continue as developer';
+
+  static const listen = 'Listen';
+  static const stopListening = 'Stop';
 
   // Navigation
   static const tabExplore = 'Explore';
@@ -46,12 +50,17 @@ class Strings {
   static const regError = 'Enter a valid number plate, for example KA01EV1234.';
   static const agreeTerms = 'I agree to the Terms';
   static const viewTerms = 'View terms';
-  static String estimateLine(int km, int percent, String amount) => '+$km km · +$percent% · $amount';
-  static String totalLine(String amount) => 'Total $amount';
+  static const waiverBanner =
+      'This is a peer-to-peer community listing. Hosts provide socket access “as-is”. '
+      'The platform and host assume no liability for grid voltage drops or slow charging speeds.';
+  static const feeLabel = 'Facility usage & short-term parking licence fee';
+  static String estimateLine(int km, int percent) => '+$km km · +$percent%';
+  static String totalLine(String amount) => '$feeLabel: $amount';
   static const confirmBooking = 'Confirm booking';
   static const pickFuture = 'Pick a time in the future.';
   static const bookedTitle = 'Booked!';
-  static String bookedBody(String amount) => 'Pay the host $amount by UPI. You’ll find the payment details under Bookings.';
+  static String bookedBody(String amount) =>
+      'Pay the host $amount by UPI. This is the facility usage & short-term parking licence fee. You’ll find the payment details under Bookings.';
   static const done = 'Done';
 
   // Bookings
@@ -174,6 +183,9 @@ class Strings {
   static const attestParking = 'I have a safe outdoor or porch area for parking.';
   static const attestConnection = 'My electricity connection allows me to charge other people’s vehicles.';
   static const listMyPlace = 'List my place';
+  static const onboardSpoken =
+      'Type the name of your place and drop the pin where it is. Choose what you offer and set your prices. '
+      'Take a photo, enter your UPI ID so drivers can pay you, and tick the safety boxes. Then tap $listMyPlace.';
 
   // Explore
   static const filterBoth = 'Both';
@@ -183,6 +195,7 @@ class Strings {
   static const showList = 'Show list';
   static const retry = 'Try again';
   static const emptyStations = 'No stations found nearby.';
+  static String placesFound(int n) => n == 1 ? '1 place found.' : '$n places found.';
   static const locationHint =
       'Location is off, so we’re showing stations near Bengaluru. Turn on location to see stations near you.';
   static String chargingRate(String amount) => '$amount/hr charging';

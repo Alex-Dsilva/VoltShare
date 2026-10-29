@@ -5,6 +5,8 @@ import 'package:amppark/api/models.dart';
 import 'package:amppark/screens/host_onboarding.dart';
 import 'package:amppark/strings.dart';
 import 'package:amppark/util/photo_upload.dart';
+import 'package:amppark/widgets/listen_button.dart';
+import 'package:amppark/widgets/service_tile.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
@@ -30,17 +32,21 @@ Future<void> _pump(
   FakeLocation? location,
   Future<PickedPhoto?> Function()? pickPhoto,
   void Function(Listing)? onDone,
+  FakeSpeaker? speaker,
 }) async {
   tester.view.physicalSize = const Size(900, 5000); // tall, so the whole page is on screen
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   await tester.pumpWidget(MaterialApp(
-    home: HostOnboardingScreen(
-      api: backend.api,
-      location: location ?? FakeLocation(_pin),
-      pickPhoto: pickPhoto ?? _takePhoto,
-      onDone: onDone ?? (_) {},
-      pinPicker: _pinPicker,
+    home: withSpeaker(
+      speaker ?? FakeSpeaker(),
+      HostOnboardingScreen(
+        api: backend.api,
+        location: location ?? FakeLocation(_pin),
+        pickPhoto: pickPhoto ?? _takePhoto,
+        onDone: onDone ?? (_) {},
+        pinPicker: _pinPicker,
+      ),
     ),
   ));
   await tester.pumpAndSettle();
@@ -81,6 +87,24 @@ Future<void> _chooseService(WidgetTester tester, String label) async {
 }
 
 void main() {
+  testWidgets('what the place offers is chosen with three large icon tiles, one selected with a check', (tester) async {
+    await _pump(tester, FakeBackend());
+    expect(find.byType(ServiceTile), findsNWidgets(3));
+    expect(find.descendant(of: find.widgetWithText(ServiceTile, Strings.serviceBoth), matching: find.byIcon(Icons.check_circle)), findsOneWidget);
+    await _chooseService(tester, Strings.serviceCharging);
+    expect(find.descendant(of: find.widgetWithText(ServiceTile, Strings.serviceCharging), matching: find.byIcon(Icons.check_circle)), findsOneWidget);
+    expect(find.byIcon(Icons.check_circle), findsOneWidget);
+  });
+
+  testWidgets('the Listen button reads what to do on the page', (tester) async {
+    final speaker = FakeSpeaker();
+    await _pump(tester, FakeBackend(), speaker: speaker);
+    await tester.tap(find.byType(ListenButton));
+    await tester.pump();
+    expect(speaker.spokenTexts.single, contains('UPI ID'));
+    expect(speaker.spokenTexts.single, contains(Strings.listMyPlace));
+  });
+
   testWidgets('the page is one page: no steps, one button', (tester) async {
     await _pump(tester, FakeBackend());
     expect(find.byKey(const Key('next')), findsNothing);

@@ -3,6 +3,8 @@ import 'package:amppark/api/models.dart';
 import 'package:amppark/screens/explore.dart';
 import 'package:amppark/screens/station_card.dart';
 import 'package:amppark/strings.dart';
+import 'package:amppark/util/service_icons.dart';
+import 'package:amppark/widgets/listen_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -24,14 +26,63 @@ class _Server {
 
 http.Response _ok(List<Map<String, dynamic>> listings) => jsonResponse({'count': listings.length, 'listings': listings});
 
-Future<void> _pump(WidgetTester tester, _Server server, FakeLocation location, {void Function(Listing)? onOpen}) async {
+Future<void> _pump(
+  WidgetTester tester,
+  _Server server,
+  FakeLocation location, {
+  void Function(Listing)? onOpen,
+  FakeSpeaker? speaker,
+}) async {
   await tester.pumpWidget(MaterialApp(
-    home: Scaffold(body: ExploreScreen(api: server.api, location: location, onOpen: onOpen ?? (_) {})),
+    home: withSpeaker(speaker ?? FakeSpeaker(), Scaffold(body: ExploreScreen(api: server.api, location: location, onOpen: onOpen ?? (_) {}))),
   ));
   await tester.pumpAndSettle();
 }
 
 void main() {
+  testWidgets('the filter chips carry icons', (tester) async {
+    final server = _Server((r) => _ok([listingJson('a', 'A')]));
+    await _pump(tester, server, FakeLocation(const LatLng(12.97, 77.59)));
+    for (final (label, icon) in [
+      (Strings.filterBoth, serviceIcon(ServiceType.both)),
+      (Strings.filterCharging, serviceIcon(ServiceType.charging)),
+      (Strings.filterParking, serviceIcon(ServiceType.parking)),
+    ]) {
+      expect(find.descendant(of: find.widgetWithText(ChoiceChip, label), matching: find.byIcon(icon)), findsOneWidget, reason: label);
+    }
+  });
+
+  testWidgets('each card leads with the icon of what the place offers', (tester) async {
+    final server = _Server((r) => _ok([
+          listingJson('a', 'Both place'),
+          listingJson('b', 'Parking place', services: 'PARKING_ONLY', charging: 0, parking: 2000),
+        ]));
+    await _pump(tester, server, FakeLocation(const LatLng(12.97, 77.59)));
+    Finder inCard(String title, IconData icon) =>
+        find.descendant(of: find.widgetWithText(StationCard, title), matching: find.byIcon(icon));
+    expect(inCard('Both place', serviceIcon(ServiceType.both)), findsOneWidget);
+    expect(inCard('Parking place', serviceIcon(ServiceType.parking)), findsOneWidget);
+  });
+
+  testWidgets('the Listen button reads the nearest places with their rates', (tester) async {
+    final speaker = FakeSpeaker();
+    final server = _Server((r) => _ok([listingJson('a', 'Both place'), listingJson('b', 'Second place')]));
+    await _pump(tester, server, FakeLocation(const LatLng(12.97, 77.59)), speaker: speaker);
+    await tester.tap(find.byType(ListenButton));
+    await tester.pump();
+    expect(speaker.spokenTexts.single, contains('2 places'));
+    expect(speaker.spokenTexts.single, contains('Both place'));
+    expect(speaker.spokenTexts.single, contains('35 rupees per hour charging'));
+  });
+
+  testWidgets('the Listen button says so when there are no places', (tester) async {
+    final speaker = FakeSpeaker();
+    await _pump(tester, _Server((r) => _ok([])), FakeLocation(const LatLng(12.97, 77.59)), speaker: speaker);
+    await tester.tap(find.byType(ListenButton));
+    await tester.pump();
+    expect(speaker.spokenTexts.single, Strings.emptyStations);
+  });
+
   testWidgets('cards show the rates from paise and omit a service with no price', (tester) async {
     final server = _Server((r) => _ok([
           listingJson('a', 'Both place', distanceKm: 4.2),

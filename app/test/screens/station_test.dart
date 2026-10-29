@@ -2,6 +2,8 @@ import 'package:amppark/api/models.dart';
 import 'package:amppark/auth/session.dart';
 import 'package:amppark/screens/station.dart';
 import 'package:amppark/strings.dart';
+import 'package:amppark/util/service_icons.dart';
+import 'package:amppark/widgets/listen_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -13,6 +15,7 @@ Future<void> _pump(
   FakeBackend backend, {
   Map<String, dynamic>? json,
   void Function(Booking)? onBooked,
+  FakeSpeaker? speaker,
 }) async {
   tester.view.physicalSize = const Size(900, 2600);
   tester.view.devicePixelRatio = 1;
@@ -24,18 +27,39 @@ Future<void> _pump(
   final session = Session(auth, api);
   await session.start();
   await tester.pumpWidget(MaterialApp(
-    home: StationScreen(
-      api: api,
-      listing: Listing.fromJson(listingMap),
-      session: session,
-      onOpenTerms: () {},
-      onBooked: onBooked ?? (_) {},
+    home: withSpeaker(
+      speaker ?? FakeSpeaker(),
+      StationScreen(
+        api: api,
+        listing: Listing.fromJson(listingMap),
+        session: session,
+        onOpenTerms: () {},
+        onBooked: onBooked ?? (_) {},
+      ),
     ),
   ));
   await tester.pumpAndSettle();
 }
 
 void main() {
+  testWidgets('the Listen button reads the place, its rates and its reliability', (tester) async {
+    final speaker = FakeSpeaker();
+    await _pump(tester, FakeBackend(), speaker: speaker);
+    await tester.tap(find.byType(ListenButton));
+    await tester.pump();
+    final said = speaker.spokenTexts.single;
+    expect(said, contains('Sri Ganesh Dhaba'));
+    expect(said, contains('35 rupees per hour charging'));
+    expect(said, contains('25 rupees per hour parking'));
+    expect(said, contains('reliable'));
+  });
+
+  testWidgets('the rates are shown next to the icon of what the place offers', (tester) async {
+    final json = listingJson('l1', 'Bay', services: 'PARKING_ONLY', charging: 0, parking: 2000);
+    await _pump(tester, FakeBackend()..listing = json, json: json);
+    expect(find.byIcon(serviceIcon(ServiceType.parking)), findsOneWidget);
+  });
+
   testWidgets('shows the place, its rates and what the host confirmed', (tester) async {
     await _pump(tester, FakeBackend());
     expect(find.text('Sri Ganesh Dhaba'), findsWidgets);
