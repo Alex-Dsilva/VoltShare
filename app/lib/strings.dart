@@ -34,6 +34,10 @@ class Strings {
   static const serviceBoth = 'Charging + parking';
   static const serviceCharging = 'Charging only';
   static const serviceParking = 'Parking only';
+  static const serviceOvernight = 'Overnight pass';
+  static String overnightRate(String amount) => '$amount overnight pass';
+  static const overnightPriceLabel = 'Overnight pass price per night (₹), empty for none';
+  static const overnightLimit = 'The overnight pass must be between ₹150 and ₹300 per night.';
   static const startLabel = 'Start';
   static const durationLabel = 'How long';
   static String hoursText(double h) => h == h.roundToDouble() ? '${h.toInt()} h' : '$h h';

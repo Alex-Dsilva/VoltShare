@@ -36,11 +36,15 @@ class BookingSheet extends StatefulWidget {
 }
 
 class _BookingSheetState extends State<BookingSheet> {
-  late final List<ServiceType> _options = switch (widget.listing.services) {
-    ServiceType.both => [ServiceType.both, ServiceType.charging, ServiceType.parking],
-    ServiceType.charging => [ServiceType.charging],
-    ServiceType.parking => [ServiceType.parking],
-  };
+  late final List<ServiceType> _options = [
+    ...switch (widget.listing.services) {
+      ServiceType.both => [ServiceType.both, ServiceType.charging, ServiceType.parking],
+      ServiceType.charging => [ServiceType.charging],
+      ServiceType.parking => [ServiceType.parking],
+      ServiceType.overnight => const <ServiceType>[], // never a place's service, only a booking's
+    },
+    if (widget.listing.overnightPaise > 0) ServiceType.overnight,
+  ];
   late ServiceType _service = widget.listing.services;
   late DateTime _start = _nextFullHour(widget.now());
   double _hours = 1;
@@ -53,6 +57,28 @@ class _BookingSheetState extends State<BookingSheet> {
   Booking? _booked;
 
   static DateTime _nextFullHour(DateTime now) => DateTime(now.year, now.month, now.day, now.hour + 1);
+
+  /// The next 8 pm: when the overnight pass starts unless the driver picks another time.
+  static DateTime _nextEvening(DateTime now) {
+    final tonight = DateTime(now.year, now.month, now.day, 20);
+    return tonight.isAfter(now) ? tonight : DateTime(now.year, now.month, now.day + 1, 20);
+  }
+
+  /// Switching to or from the pass resets the hours and start to sensible values for that kind of booking.
+  void _select(ServiceType s) {
+    if (s == _service) return;
+    setState(() {
+      final wasPass = _service == ServiceType.overnight;
+      _service = s;
+      if (s == ServiceType.overnight) {
+        _hours = 10;
+        _start = _nextEvening(widget.now());
+      } else if (wasPass) {
+        _hours = 1;
+        _start = _nextFullHour(widget.now());
+      }
+    });
+  }
 
   @override
   void initState() {
@@ -86,6 +112,7 @@ class _BookingSheetState extends State<BookingSheet> {
         ServiceType.both => Strings.serviceBoth,
         ServiceType.charging => Strings.serviceCharging,
         ServiceType.parking => Strings.serviceParking,
+        ServiceType.overnight => Strings.serviceOvernight,
       };
 
   String _summary() {
@@ -197,7 +224,7 @@ class _BookingSheetState extends State<BookingSheet> {
             spacing: 8,
             children: [
               for (final s in _options)
-                ChoiceChip(label: Text(_serviceLabel(s)), selected: _service == s, onSelected: (_) => setState(() => _service = s)),
+                ChoiceChip(label: Text(_serviceLabel(s)), selected: _service == s, onSelected: (_) => _select(s)),
             ],
           )
         else
@@ -212,9 +239,9 @@ class _BookingSheetState extends State<BookingSheet> {
         Text('${Strings.durationLabel}: ${Strings.hoursText(_hours)}'),
         Slider(
           value: _hours,
-          min: 1,
-          max: 6,
-          divisions: 10,
+          min: _service == ServiceType.overnight ? 8 : 1,
+          max: _service == ServiceType.overnight ? 12 : 6,
+          divisions: _service == ServiceType.overnight ? 8 : 10,
           label: Strings.hoursText(_hours),
           semanticFormatterCallback: Strings.hoursText,
           onChanged: (v) => setState(() => _hours = v),

@@ -1,6 +1,7 @@
 import 'package:amppark/api/models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+
 const listingJson = {
   'id': 'lst-blr-01',
   'title': 'EcoDrive Fast Socket & Gated Driveway',
@@ -48,6 +49,8 @@ const bookingJson = {
 };
 
 void main() {
+  overnightModelTests();
+
   test('Listing parses the API shape, ignoring unknown keys', () {
     final l = Listing.fromJson(listingJson);
     expect(l.id, 'lst-blr-01');
@@ -208,5 +211,30 @@ void main() {
     expect(json.containsKey('charging_price_per_hr'), isFalse);
     expect(json['attest_connection'], isTrue);
     expect(json.containsKey('phone'), isFalse);
+  });
+}
+
+void overnightModelTests() {
+  test('Listing reads the overnight pass price and defaults to none', () {
+    expect(Listing.fromJson(listingJson).overnightPaise, 0);
+    expect(Listing.fromJson({...listingJson, 'overnight_price_per_night': 25000}).overnightPaise, 25000);
+  });
+
+  test('the overnight service maps to OVERNIGHT and bundles both services', () {
+    expect(ServiceType.overnight.apiValue, 'OVERNIGHT');
+    expect(ServiceType.fromApi('OVERNIGHT'), ServiceType.overnight);
+    expect(ServiceType.overnight.offersCharging, isTrue);
+    expect(ServiceType.overnight.offersParking, isTrue);
+  });
+
+  test('ListingDraft sends the pass price only for a place offering both services', () {
+    ListingDraft draft(ServiceType s, int overnight) => ListingDraft(
+          title: 'T', latitude: 12.5, longitude: 77.1, services: s, chargingPaise: 4000, parkingPaise: 2000, overnightPaise: overnight,
+          photoUrl: 'https://cdn.example/a.jpg', upiId: 'a@okaxis', attestConnection: true, attestSafety: true,
+        );
+    expect(draft(ServiceType.both, 25000).toJson()['overnight_price_per_night'], 25000);
+    expect(draft(ServiceType.both, 0).toJson().containsKey('overnight_price_per_night'), isFalse);
+    expect(draft(ServiceType.parking, 25000).toJson().containsKey('overnight_price_per_night'), isFalse);
+    expect(draft(ServiceType.charging, 25000).toJson().containsKey('overnight_price_per_night'), isFalse);
   });
 }

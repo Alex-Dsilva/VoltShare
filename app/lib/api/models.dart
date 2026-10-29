@@ -4,7 +4,11 @@ library;
 enum ServiceType {
   charging('CHARGING_ONLY'),
   parking('PARKING_ONLY'),
-  both('PARKING_AND_CHARGING');
+  both('PARKING_AND_CHARGING'),
+
+  /// A flat-price pass of 8-12 hours bundling parking and charging. Only bookings use it; a place's
+  /// `services_offered` is never this, and its price lives in [Listing.overnightPaise].
+  overnight('OVERNIGHT');
 
   const ServiceType(this.apiValue);
   final String apiValue;
@@ -62,6 +66,7 @@ class Listing {
     this.landmark,
     this.distanceKm,
     this.safetyConfirmed = false,
+    this.overnightPaise = 0,
   });
 
   factory Listing.fromJson(Map<String, dynamic> j) => Listing(
@@ -85,6 +90,7 @@ class Listing {
         landmark: _nonEmpty(j['landmark']),
         distanceKm: j['distance_km'] == null ? null : _double(j['distance_km']),
         safetyConfirmed: j['attest_safety'] == true,
+        overnightPaise: j['overnight_price_per_night'] == null ? 0 : _int(j['overnight_price_per_night']),
       );
 
   final String id;
@@ -109,6 +115,9 @@ class Listing {
 
   /// True when the host ticked the electrical-safety confirmation while listing (seeded demo places never did).
   final bool safetyConfirmed;
+
+  /// Flat price of the overnight pass in paise; 0 when the place does not offer it.
+  final int overnightPaise;
 }
 
 class ReportEntry {
@@ -383,6 +392,7 @@ class ListingDraft {
     this.landmark = '',
     this.socketType = '16A Heavy Duty',
     this.phone,
+    this.overnightPaise = 0,
   });
 
   final String title;
@@ -397,6 +407,7 @@ class ListingDraft {
   final String photoUrl;
   final String upiId;
   final String? phone;
+  final int overnightPaise;
   final bool attestConnection;
   final bool attestSafety;
 
@@ -410,6 +421,8 @@ class ListingDraft {
         'services_offered': services.apiValue,
         if (services.offersCharging) 'charging_price_per_hr': chargingPaise,
         if (services.offersParking) 'parking_price_per_hr': parkingPaise,
+        // Only a place offering both services can sell the pass.
+        if (services == ServiceType.both && overnightPaise > 0) 'overnight_price_per_night': overnightPaise,
         'socket_type': socketType,
         'photo_url': photoUrl,
         'upi_id': upiId,

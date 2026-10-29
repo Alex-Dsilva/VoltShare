@@ -181,6 +181,18 @@ void main() {
     expect(bodies[1], {'available': false, 'charging_price_per_hr': 2000});
   });
 
+  test('updateListing can set and switch off the overnight pass', () async {
+    final bodies = <Map<String, dynamic>>[];
+    final api = _api((r) async {
+      bodies.add(jsonDecode(r.body) as Map<String, dynamic>);
+      return _json({'listing': _listing});
+    });
+    await api.updateListing('l1', overnightPaise: 25000);
+    await api.updateListing('l1', overnightPaise: 0);
+    expect(bodies[0], {'overnight_price_per_night': 25000});
+    expect(bodies[1], {'overnight_price_per_night': 0});
+  });
+
   test('priceQuote sends the local weekday and hour', () async {
     late Map<String, dynamic> body;
     final api = _api((r) async {

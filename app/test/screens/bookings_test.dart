@@ -240,4 +240,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(f.server.loads, 2);
   });
+
+  testWidgets('an overnight booking is labelled as the pass', (tester) async {
+    final f = _Fixture(_Server([bookingJson(service: 'OVERNIGHT', amountPaise: 25000)]));
+    await _pump(tester, f);
+    expect(find.textContaining(Strings.serviceOvernight), findsOneWidget);
+    expect(find.textContaining('₹250.00'), findsOneWidget);
+  });
 }

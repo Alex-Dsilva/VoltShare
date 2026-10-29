@@ -17,6 +17,9 @@ String? chargingPriceError(int paise) => paise < 2000 || paise > 12000 ? Strings
 
 String? parkingPriceError(int paise) => paise < 1000 || paise > 8000 ? Strings.parkingLimit : null;
 
+/// The overnight pass is a flat ₹150-₹300 a night, in paise, inclusive.
+String? overnightPriceError(int paise) => paise < 15000 || paise > 30000 ? Strings.overnightLimit : null;
+
 final _upi = RegExp(r'^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}$');
 final _phone = RegExp(r'^\d{10}$');
 

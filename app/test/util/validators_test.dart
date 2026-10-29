@@ -50,4 +50,13 @@ void main() {
       expect(isPhone(bad), isFalse, reason: bad);
     }
   });
+
+  test('overnight pass limits are ₹150 to ₹300 a night, inclusive', () {
+    for (final bad in [14999, 30001, 0]) {
+      expect(overnightPriceError(bad), isNotNull, reason: '$bad');
+    }
+    for (final ok in [15000, 25000, 30000]) {
+      expect(overnightPriceError(ok), isNull, reason: '$ok');
+    }
+  });
 }

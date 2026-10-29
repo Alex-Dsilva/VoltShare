@@ -105,13 +105,18 @@ class _HostHomeScreenState extends State<HostHomeScreen> {
   Future<void> _ping(Listing l) => _once('ping-${l.id}', () async => _replace(await widget.api.ping(l.id)));
 
   Future<void> _editPrices(Listing l) async {
-    final result = await showDialog<({int? charging, int? parking})>(
+    final result = await showDialog<({int? charging, int? parking, int? overnight})>(
       context: context,
       builder: (_) => _EditPricesDialog(listing: l),
     );
     if (result == null) return;
     await _once(l.id, () async {
-      _replace(await widget.api.updateListing(l.id, chargingPaise: result.charging, parkingPaise: result.parking));
+      _replace(await widget.api.updateListing(
+        l.id,
+        chargingPaise: result.charging,
+        parkingPaise: result.parking,
+        overnightPaise: result.overnight,
+      ));
     });
   }
 
@@ -292,6 +297,7 @@ class _HostHomeScreenState extends State<HostHomeScreen> {
       ServiceType.both => Strings.serviceBoth,
       ServiceType.charging => Strings.serviceCharging,
       ServiceType.parking => Strings.serviceParking,
+      ServiceType.overnight => Strings.serviceOvernight,
     };
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -353,13 +359,18 @@ class _EditPricesDialog extends StatefulWidget {
 class _EditPricesDialogState extends State<_EditPricesDialog> {
   late final _charging = TextEditingController(text: rupeesInput(widget.listing.chargingPaise));
   late final _parking = TextEditingController(text: rupeesInput(widget.listing.parkingPaise));
+  late final _overnight = TextEditingController(text: widget.listing.overnightPaise > 0 ? rupeesInput(widget.listing.overnightPaise) : '');
 
   Listing get _l => widget.listing;
+
+  /// Only a place offering both services can sell the overnight pass.
+  bool get _offersPass => _l.services == ServiceType.both;
 
   @override
   void dispose() {
     _charging.dispose();
     _parking.dispose();
+    _overnight.dispose();
     super.dispose();
   }
 
@@ -392,7 +403,26 @@ class _EditPricesDialogState extends State<_EditPricesDialog> {
     return p != null && p != _l.parkingPaise ? p : null;
   }
 
-  bool get _canSave => _chargingError == null && _parkingError == null && (_chargingChange != null || _parkingChange != null);
+  /// Empty means "no overnight pass"; anything else must be within ₹150-₹300.
+  String? get _overnightError {
+    if (!_offersPass || _overnight.text.trim().isEmpty) return null;
+    final p = _paise(_overnight.text);
+    return p == null ? Strings.overnightLimit : overnightPriceError(p);
+  }
+
+  /// The new pass price in paise (0 switches it off), or null when it is unchanged.
+  int? get _overnightChange {
+    if (!_offersPass) return null;
+    if (_overnight.text.trim().isEmpty) return _l.overnightPaise > 0 ? 0 : null;
+    final p = _paise(_overnight.text);
+    return p != null && p != _l.overnightPaise ? p : null;
+  }
+
+  bool get _canSave =>
+      _chargingError == null &&
+      _parkingError == null &&
+      _overnightError == null &&
+      (_chargingChange != null || _parkingChange != null || _overnightChange != null);
 
   @override
   Widget build(BuildContext context) {
@@ -418,6 +448,14 @@ class _EditPricesDialogState extends State<_EditPricesDialog> {
                 decoration: InputDecoration(labelText: Strings.parkingPriceLabel, errorText: _parkingError, errorMaxLines: 2),
                 onChanged: (_) => setState(() {}),
               ),
+            if (_offersPass)
+              TextField(
+                key: const Key('edit-overnight'),
+                controller: _overnight,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: InputDecoration(labelText: Strings.overnightPriceLabel, errorText: _overnightError, errorMaxLines: 2),
+                onChanged: (_) => setState(() {}),
+              ),
           ],
         ),
       ),
@@ -425,7 +463,9 @@ class _EditPricesDialogState extends State<_EditPricesDialog> {
         TextButton(onPressed: () => Navigator.pop(context), child: const Text(Strings.cancelAction)),
         FilledButton(
           key: const Key('save-prices'),
-          onPressed: _canSave ? () => Navigator.pop(context, (charging: _chargingChange, parking: _parkingChange)) : null,
+          onPressed: _canSave
+              ? () => Navigator.pop(context, (charging: _chargingChange, parking: _parkingChange, overnight: _overnightChange))
+              : null,
           child: const Text(Strings.savePrices),
         ),
       ],

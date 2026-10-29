@@ -105,6 +105,7 @@ Map<String, dynamic> listingJson(
   double reliability = 0.98,
   double? distanceKm,
   String hostId = 'host-1',
+  int overnight = 0,
 }) =>
     {
       'id': id,
@@ -115,6 +116,7 @@ Map<String, dynamic> listingJson(
       'services_offered': services,
       'charging_price_per_hr': charging,
       'parking_price_per_hr': parking,
+      'overnight_price_per_night': overnight,
       'socket_type': '16A Heavy Duty',
       'status': 'VERIFIED_WORKING',
       'verification_badge': badge,

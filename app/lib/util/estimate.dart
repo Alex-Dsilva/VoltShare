@@ -20,6 +20,7 @@ ChargeEstimate chargeEstimate(Vehicle v, double hours) {
 
 /// The price of a booking in paise, rounded exactly like the server so the preview matches the bill.
 int bookingAmountPaise(Listing l, ServiceType service, double hours) {
+  if (service == ServiceType.overnight) return l.overnightPaise; // a flat price, whatever the hours
   final charging = service.offersCharging ? l.chargingPaise : 0;
   final parking = service.offersParking ? l.parkingPaise : 0;
   return (hours * (charging + parking)).round();

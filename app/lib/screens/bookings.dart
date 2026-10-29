@@ -21,6 +21,7 @@ String _serviceLabel(ServiceType s) => switch (s) {
       ServiceType.both => Strings.serviceBoth,
       ServiceType.charging => Strings.serviceCharging,
       ServiceType.parking => Strings.serviceParking,
+      ServiceType.overnight => Strings.serviceOvernight,
     };
 
 /// The driver's bookings, with the buttons to pay the host, check in and cancel.

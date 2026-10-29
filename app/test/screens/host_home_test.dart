@@ -274,4 +274,47 @@ void main() {
     await tester.pumpAndSettle();
     expect(server.loads, 2);
   });
+
+  testWidgets('the host can set, change and switch off the overnight pass within ₹150-₹300', (tester) async {
+    final server = _HostServer(listings: [listingJson('l1', 'Sri Ganesh Dhaba', overnight: 25000)]);
+    await _pump(tester, server);
+    await _openEdit(tester);
+    expect(tester.widget<TextField>(find.byKey(const Key('edit-overnight'))).controller!.text, '250');
+
+    for (final bad in ['149', '301', '14999']) {
+      await _enter(tester, 'edit-overnight', bad);
+      expect(find.text(Strings.overnightLimit), findsOneWidget, reason: bad);
+      expect(_saveEnabled(tester), isFalse, reason: bad);
+    }
+    await _enter(tester, 'edit-overnight', '150');
+    await tester.tap(find.byKey(const Key('save-prices')));
+    await tester.pumpAndSettle();
+    expect(server.patches.last, {'overnight_price_per_night': 15000});
+
+    await _openEdit(tester);
+    await _enter(tester, 'edit-overnight', '');
+    expect(find.text(Strings.overnightLimit), findsNothing, reason: 'empty means off');
+    await tester.tap(find.byKey(const Key('save-prices')));
+    await tester.pumpAndSettle();
+    expect(server.patches.last, {'overnight_price_per_night': 0});
+  });
+
+  testWidgets('a place without a pass can add one, and leaving it empty changes nothing', (tester) async {
+    final server = _HostServer();
+    await _pump(tester, server);
+    await _openEdit(tester);
+    expect(tester.widget<TextField>(find.byKey(const Key('edit-overnight'))).controller!.text, isEmpty);
+    expect(_saveEnabled(tester), isFalse);
+    await _enter(tester, 'edit-overnight', '200');
+    await tester.tap(find.byKey(const Key('save-prices')));
+    await tester.pumpAndSettle();
+    expect(server.patches.last, {'overnight_price_per_night': 20000});
+  });
+
+  testWidgets('a parking-only place has no overnight pass field', (tester) async {
+    final server = _HostServer(listings: [listingJson('l1', 'Bay', services: 'PARKING_ONLY', charging: 0, parking: 2000)]);
+    await _pump(tester, server);
+    await _openEdit(tester);
+    expect(find.byKey(const Key('edit-overnight')), findsNothing);
+  });
 }

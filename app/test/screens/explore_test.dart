@@ -117,4 +117,10 @@ void main() {
     await tester.tap(find.text('Alpha place'));
     expect(opened?.id, 'a');
   });
+
+  testWidgets('a place with an overnight pass shows its night price', (tester) async {
+    final server = _Server((r) => _ok([listingJson('a', 'Night place', overnight: 25000)]));
+    await _pump(tester, server, FakeLocation(const LatLng(12.97, 77.59)));
+    expect(find.text('₹35.00/hr charging + ₹25.00/hr parking · ₹250.00 overnight pass'), findsOneWidget);
+  });
 }

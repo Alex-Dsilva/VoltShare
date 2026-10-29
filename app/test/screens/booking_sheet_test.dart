@@ -208,4 +208,63 @@ void main() {
     expect(slider.max, 6);
     expect(slider.divisions, 10);
   });
+
+  Listing passListing() => Listing.fromJson(listingJson('l1', 'Sri Ganesh Dhaba', overnight: 25000));
+
+  testWidgets('a place without a pass does not offer the overnight pass', (tester) async {
+    await _pump(tester, _backendWithPlate());
+    expect(find.text(Strings.serviceOvernight), findsNothing);
+  });
+
+  testWidgets('a place with a pass offers it next to the hourly choices', (tester) async {
+    await _pump(tester, _backendWithPlate(), listing: passListing());
+    expect(find.text(Strings.serviceOvernight), findsOneWidget);
+    expect(find.text(Strings.serviceBoth), findsOneWidget);
+  });
+
+  testWidgets('choosing the pass sets 8 to 12 hours, the next 8 pm and the flat total', (tester) async {
+    await _pump(tester, _backendWithPlate(), listing: passListing());
+    await tester.tap(find.text(Strings.serviceOvernight));
+    await tester.pump();
+    final slider = tester.widget<Slider>(find.byType(Slider));
+    expect((slider.min, slider.max, slider.divisions, slider.value), (8.0, 12.0, 8, 10.0));
+    expect(find.textContaining('8:00'), findsOneWidget, reason: 'the pass starts at the next 8 pm by default');
+    expect(find.text(Strings.totalLine('₹250.00')), findsOneWidget);
+  });
+
+  testWidgets('booking the pass sends OVERNIGHT, the hours and the 8 pm start in UTC', (tester) async {
+    final backend = _backendWithPlate()..bookAmountPaise = 25000;
+    await _pump(tester, backend, listing: passListing());
+    await tester.tap(find.text(Strings.serviceOvernight));
+    await tester.pump();
+    await _tickTerms(tester);
+    await tester.tap(find.byKey(const Key('confirm')));
+    await tester.pumpAndSettle();
+
+    final body = backend.lastBookBody!;
+    expect(body['service_selected'], 'OVERNIGHT');
+    expect(body['duration_hours'], 10);
+    expect(DateTime.parse(body['start_at'] as String), DateTime(2026, 10, 30, 20).toUtc());
+    expect(find.textContaining('₹250.00'), findsOneWidget);
+  });
+
+  testWidgets('with an EV chosen the pass estimate uses the pass hours, capped at the battery', (tester) async {
+    final backend = FakeBackend()..profile = {...profileJson, 'vehicle_reg': 'KA01EV1234', 'ev_model': olaJson['modelName']};
+    await _pump(tester, backend, listing: passListing());
+    await tester.tap(find.text(Strings.serviceOvernight));
+    await tester.pump();
+    expect(find.text('+119 km · +100% · ₹250.00'), findsOneWidget);
+  });
+
+  testWidgets('switching back from the pass restores the hourly range and start', (tester) async {
+    await _pump(tester, _backendWithPlate(), listing: passListing());
+    await tester.tap(find.text(Strings.serviceOvernight));
+    await tester.pump();
+    await tester.tap(find.text(Strings.serviceBoth));
+    await tester.pump();
+    final slider = tester.widget<Slider>(find.byType(Slider));
+    expect((slider.min, slider.max, slider.divisions, slider.value), (1.0, 6.0, 10, 1.0));
+    expect(find.textContaining('10:00'), findsOneWidget);
+    expect(find.text(Strings.totalLine('₹60.00')), findsOneWidget);
+  });
 }

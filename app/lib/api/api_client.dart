@@ -112,11 +112,19 @@ class ApiClient {
   Future<List<Listing>> myListings() async =>
       (_map(await _send('GET', '/api/hosts/listings'))['listings'] as List).map((l) => Listing.fromJson(_map(l))).toList();
 
-  Future<Listing> updateListing(String id, {bool? available, int? chargingPaise, int? parkingPaise, String? photoUrl}) async {
+  Future<Listing> updateListing(
+    String id, {
+    bool? available,
+    int? chargingPaise,
+    int? parkingPaise,
+    int? overnightPaise, // 0 switches the overnight pass off
+    String? photoUrl,
+  }) async {
     final json = _map(await _send('PATCH', '/api/hosts/listings/$id', body: {
       'available': ?available,
       'charging_price_per_hr': ?chargingPaise,
       'parking_price_per_hr': ?parkingPaise,
+      'overnight_price_per_night': ?overnightPaise,
       'photo_url': ?photoUrl,
     }));
     return Listing.fromJson(_map(json['listing']));

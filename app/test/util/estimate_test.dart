@@ -27,6 +27,13 @@ void main() {
   });
 
   group('bookingAmountPaise', () {
+    test('an overnight pass is the flat price whatever the hours', () {
+      final l = Listing.fromJson(listingJson('l1', 'T', overnight: 25000));
+      for (final h in [8.0, 10.0, 12.0]) {
+        expect(bookingAmountPaise(l, ServiceType.overnight, h), 25000, reason: '$h h');
+      }
+    });
+
     test('adds the selected services for the hours, rounded to whole paise', () {
       expect(bookingAmountPaise(_listing(), ServiceType.both, 1), 6000);
       expect(bookingAmountPaise(_listing(), ServiceType.both, 1.5), 9000);

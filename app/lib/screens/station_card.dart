@@ -5,11 +5,14 @@ import '../strings.dart';
 import '../util/badge_style.dart';
 import '../util/money.dart';
 
-/// "₹35.00/hr charging + ₹25.00/hr parking", leaving out a service the place does not offer.
-String ratesText(Listing l) => [
-      if (l.services.offersCharging && l.chargingPaise > 0) Strings.chargingRate(rupees(l.chargingPaise)),
-      if (l.services.offersParking && l.parkingPaise > 0) Strings.parkingRate(rupees(l.parkingPaise)),
-    ].join(' + ');
+/// "₹35.00/hr charging + ₹25.00/hr parking · ₹250.00 overnight pass", leaving out what the place does not offer.
+String ratesText(Listing l) {
+  final hourly = [
+    if (l.services.offersCharging && l.chargingPaise > 0) Strings.chargingRate(rupees(l.chargingPaise)),
+    if (l.services.offersParking && l.parkingPaise > 0) Strings.parkingRate(rupees(l.parkingPaise)),
+  ].join(' + ');
+  return l.overnightPaise > 0 ? '$hourly · ${Strings.overnightRate(rupees(l.overnightPaise))}' : hourly;
+}
 
 class StationCard extends StatelessWidget {
   const StationCard({super.key, required this.listing, this.onTap});
