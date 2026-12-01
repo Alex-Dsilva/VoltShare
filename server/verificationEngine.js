@@ -83,10 +83,10 @@ export function processCrowdsourceReport(listing, allReportsForListing, newRepor
     (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
   );
 
-  // Take the last 3 reports
-  const last3Reports = sortedReports.slice(0, 3);
+  // Take the last 2 reports (2 Customer takedown rule)
+  const last2Reports = sortedReports.slice(0, 2);
 
-  // Check if 3 consecutive reports mark station as non-functional or phantom
+  // Check if 2 consecutive Customer (C) reports mark station as non-functional or phantom
   const isNonFunctional = (r) => 
     r.is_phantom || 
     !r.is_operational || 
@@ -94,26 +94,28 @@ export function processCrowdsourceReport(listing, allReportsForListing, newRepor
     r.report_type === REPORT_TYPES.BROKEN_SOCKET || 
     r.report_type === REPORT_TYPES.POWER_CUT;
 
-  const consecutiveFailures = last3Reports.length >= 3 && last3Reports.every(isNonFunctional);
+  const consecutiveFailures = last2Reports.length >= 2 && last2Reports.every(isNonFunctional);
 
   let updatedReliability = listing.reliability_score;
   let updatedStatus = listing.status;
   let alertMessage = null;
   let routeTrafficAway = false;
+  let needsFieldVerification = false;
 
   if (consecutiveFailures) {
-    // Drop reliability score to 0% and route traffic away
+    // Drop reliability score to 0%, delist from active map, and dispatch freelancer/field team
     updatedReliability = 0.0;
-    const hasPhantom = last3Reports.some(r => r.is_phantom || r.report_type === REPORT_TYPES.PHANTOM_STATION);
+    const hasPhantom = last2Reports.some(r => r.is_phantom || r.report_type === REPORT_TYPES.PHANTOM_STATION);
     updatedStatus = hasPhantom ? STATION_STATUS.PHANTOM_FLAGGED : STATION_STATUS.POWER_OUTAGE;
     routeTrafficAway = true;
+    needsFieldVerification = true;
     alertMessage = hasPhantom 
-      ? "CRITICAL: 3 consecutive drivers flagged this station as PHANTOM. Reliability dropped to 0%. Traffic routed away."
-      : "ALERT: 3 consecutive drivers reported hardware/power failure. Station marked INOPERATIVE. Traffic routed to nearest functional backup sockets.";
+      ? "DELISTED: 2 consecutive Customers flagged this station as PHANTOM. Listed down & queued for Field Team / Freelancer verification."
+      : "DELISTED: 2 consecutive Customers reported not working. Listed down & queued for Field Team / Freelancer inspection.";
   } else if (!newReport.is_operational || newReport.is_phantom) {
     // Single negative report degrades reliability score proportionally
-    updatedReliability = Math.max(0.15, Number((updatedReliability - 0.25).toFixed(2)));
-    alertMessage = "Recent negative report received. Reliability score degraded.";
+    updatedReliability = Math.max(0.25, Number((updatedReliability - 0.35).toFixed(2)));
+    alertMessage = "1 Customer reported an issue. 1 more negative report will delist this station for field audit.";
   } else if (newReport.is_operational) {
     // Positive report restores reliability
     updatedReliability = Math.min(1.0, Number((updatedReliability + 0.20).toFixed(2)));
@@ -128,6 +130,7 @@ export function processCrowdsourceReport(listing, allReportsForListing, newRepor
     updatedStatus,
     consecutiveFailures,
     routeTrafficAway,
+    needsFieldVerification,
     alertMessage,
     rewardPointsAwarded: 50, // 50 Green Points credited to driver
     walletCreditRupees: 25,

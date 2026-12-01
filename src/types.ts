@@ -63,6 +63,10 @@ export interface Listing {
     accuracy_class?: string;
     monitored_parameters?: string[];
   };
+  reservation_status?: 'AVAILABLE' | 'RESERVED';
+  next_available_at?: string | null;
+  measured_power_kw?: number;
+  measured_voltage_v?: number;
 }
 
 export interface BackupStation {

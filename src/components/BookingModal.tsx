@@ -32,6 +32,10 @@ export const BookingModal: React.FC<BookingModalProps> = ({
   const [vehicleReg, setVehicleReg] = useState<string>('KA01EV1234');
   const [startTime, setStartTime] = useState<string>('10:00 AM');
   const [endTime, setEndTime] = useState<string>('01:00 PM');
+  const [expectedTravelPercent, setExpectedTravelPercent] = useState<number>(60);
+  const [targetSocPercent, setTargetSocPercent] = useState<number>(90);
+  const [rangeDataConsent, setRangeDataConsent] = useState<boolean>(true);
+  const [requestApproval, setRequestApproval] = useState<boolean>(false);
   const [quote, setQuote] = useState<TaxQuote | null>(null);
   const [loadingQuote, setLoadingQuote] = useState<boolean>(true);
 
@@ -90,23 +94,28 @@ export const BookingModal: React.FC<BookingModalProps> = ({
     try {
       const response = await fetch('/api/bookings', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-dev-user': 'driver-demo',
+        },
         body: JSON.stringify({
           listingId: listing.id,
-          driverId: 'usr-driver-active',
-          serviceSelected,
-          durationHours,
-          vehicleType,
-          vehicleReg,
-          startTime,
-          endTime,
-          hostAgreementAccepted,
-          driverWaiverAccepted,
-          digitalSignature: `DIGITAL_SIGN_${signatureName.toUpperCase().replace(/\s+/g, '_')}_TIMESTAMP_${Date.now()}`,
+          service_selected: serviceSelected,
+          start_at: new Date(Date.now() + 60_000).toISOString(),
+          duration_hours: durationHours,
+          vehicle_reg: vehicleReg,
+          expected_travel_percent: serviceSelected !== 'PARKING_ONLY' ? expectedTravelPercent : undefined,
+          target_soc_percent: serviceSelected !== 'PARKING_ONLY' ? targetSocPercent : undefined,
+          range_data_consent: rangeDataConsent,
+          request_approval: requestApproval,
         }),
       });
 
       const result = await response.json();
+      if (!response.ok) {
+        alert(result.message || result.error || 'Booking failed');
+        return;
+      }
       setConfirmedBooking(result.booking);
       setPaymentCaptured(true);
       onBookingSuccess(result.booking);
@@ -267,6 +276,69 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                     className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-900 focus:outline-none focus:border-emerald-500"
                   />
                 </div>
+              </div>
+
+              {serviceSelected !== 'PARKING_ONLY' && (
+                <div className="pt-2 border-t border-slate-200/80 space-y-2.5">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="text-[11px] font-bold text-slate-700 block mb-1">
+                        Expected % to Travel Next
+                      </label>
+                      <input
+                        type="number"
+                        min={5}
+                        max={100}
+                        value={expectedTravelPercent}
+                        onChange={(e) => setExpectedTravelPercent(Number(e.target.value))}
+                        className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-mono font-bold text-slate-900 focus:outline-none focus:border-emerald-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-bold text-slate-700 block mb-1">
+                        Target Charge SoC (%)
+                      </label>
+                      <input
+                        type="number"
+                        min={20}
+                        max={100}
+                        value={targetSocPercent}
+                        onChange={(e) => setTargetSocPercent(Number(e.target.value))}
+                        className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-mono font-bold text-slate-900 focus:outline-none focus:border-emerald-500"
+                      />
+                    </div>
+                  </div>
+                  <div className="text-[11px] text-emerald-800 bg-emerald-50 px-3 py-2 rounded-xl border border-emerald-200 font-medium flex items-center justify-between">
+                    <span>Estimated Charge Time for {expectedTravelPercent}% trip:</span>
+                    <span className="font-mono font-black">~{(expectedTravelPercent / 35).toFixed(1)} hrs @ AC Socket</span>
+                  </div>
+                </div>
+              )}
+
+              <div className="pt-2 space-y-2 border-t border-slate-200/80">
+                <label className="flex items-start gap-2 text-[11px] text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={rangeDataConsent}
+                    onChange={(e) => setRangeDataConsent(e.target.checked)}
+                    className="mt-0.5 accent-emerald-600"
+                  />
+                  <span>
+                    <strong>Share Real-World Range Data (with permission):</strong> Allow app to ask my actual km mileage after this trip to improve EV range predictions.
+                  </span>
+                </label>
+
+                <label className="flex items-start gap-2 text-[11px] text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={requestApproval}
+                    onChange={(e) => setRequestApproval(e.target.checked)}
+                    className="mt-0.5 accent-emerald-600"
+                  />
+                  <span>
+                    <strong>Request Provider (P) Approval First:</strong> Send as pending request for host to Allow or Decline before locking socket.
+                  </span>
+                </label>
               </div>
             </div>
 

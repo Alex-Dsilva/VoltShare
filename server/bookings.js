@@ -20,7 +20,8 @@ const EFFECTIVE = EFFECTIVE_STATUS_SQL("b");
 const BLOCKING = "('CONFIRMED', 'CHECKED_IN')";
 
 const DRIVER_VIEW = `select b.id, b.listing_id, b.service_selected, b.start_at, b.end_at, b.duration_hours, b.vehicle_reg,
-    b.amount_paise, b.paid_confirmed_at, ${EFFECTIVE} as status, l.title as listing_title, l.address as listing_address,
+    b.amount_paise, b.convenience_fee_paise, b.expected_travel_percent, b.target_soc_percent, b.range_data_consent,
+    b.paid_confirmed_at, ${EFFECTIVE} as status, l.title as listing_title, l.address as listing_address,
     l.latitude, l.longitude, u.full_name as host_name, u.upi_id as host_upi, u.phone as host_phone
   from bookings b join listings l on l.id = b.listing_id join users u on u.id = l.host_id`;
 
@@ -92,10 +93,16 @@ bookingsRouter.post("/api/bookings", requireUser, h(async (req, res) => {
       );
       if (clash.length) throw new Reject(409, "slot_taken");
 
+      const convenienceFeePaise = b.service_selected === "PARKING_ONLY" ? 0 : 1000;
+      const expectedTravelPercent = typeof b.expected_travel_percent === "number" ? b.expected_travel_percent : null;
+      const targetSocPercent = typeof b.target_soc_percent === "number" ? b.target_soc_percent : null;
+      const rangeDataConsent = Boolean(b.range_data_consent);
+      const initialStatus = b.request_approval === true ? "PENDING_APPROVAL" : "CONFIRMED";
+
       const [row] = await q(
-        `insert into bookings(driver_id, listing_id, service_selected, start_at, end_at, duration_hours, vehicle_reg, amount_paise)
-         values ($1, $2, $3, $4, $5, $6, $7, $8) returning id`,
-        [req.user.id, l.id, b.service_selected, start.toISOString(), end.toISOString(), hours, vehicleReg, amountPaise],
+        `insert into bookings(driver_id, listing_id, service_selected, start_at, end_at, duration_hours, vehicle_reg, amount_paise, convenience_fee_paise, expected_travel_percent, target_soc_percent, range_data_consent, status)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) returning id`,
+        [req.user.id, l.id, b.service_selected, start.toISOString(), end.toISOString(), hours, vehicleReg, amountPaise, convenienceFeePaise, expectedTravelPercent, targetSocPercent, rangeDataConsent, initialStatus],
       );
       return row.id;
     });
@@ -145,6 +152,10 @@ const HOST_VIEW = `select b.id, b.listing_id, l.title as listing_title, b.start_
     b.amount_paise, ${EFFECTIVE} as status, b.paid_confirmed_at
   from bookings b join listings l on l.id = b.listing_id`;
 
+const PROVIDER_REQUEST_VIEW = `select b.id, b.listing_id, l.title as listing_title, b.start_at, b.end_at, b.duration_hours, b.service_selected, b.vehicle_reg,
+    b.amount_paise, b.convenience_fee_paise, b.expected_travel_percent, b.target_soc_percent, ${EFFECTIVE} as status, b.paid_confirmed_at
+  from bookings b join listings l on l.id = b.listing_id`;
+
 bookingsRouter.post("/api/bookings/:id/paid", requireUser, h(async (req, res) => {
   const [own] = await query(
     "select b.id from bookings b join listings l on l.id = b.listing_id where b.id = $1 and l.host_id = $2",
@@ -153,7 +164,7 @@ bookingsRouter.post("/api/bookings/:id/paid", requireUser, h(async (req, res) =>
   if (!own) return res.status(404).json({ error: "not_found" });
   const done = await query(
     `update bookings b set paid_confirmed_at = coalesce(b.paid_confirmed_at, now())
-     where b.id = $1 and ${EFFECTIVE} not in ('CANCELLED', 'NO_SHOW') returning b.id`,
+     where b.id = $1 and ${EFFECTIVE} not in ('CANCELLED', 'NO_SHOW', 'DECLINED') returning b.id`,
     [own.id],
   );
   if (!done.length) return res.status(409).json({ error: "not_payable" });
@@ -161,7 +172,47 @@ bookingsRouter.post("/api/bookings/:id/paid", requireUser, h(async (req, res) =>
   res.json({ booking: view });
 }));
 
+bookingsRouter.post("/api/bookings/:id/respond", requireUser, h(async (req, res) => {
+  const decision = req.body?.decision;
+  if (!["ALLOW", "DECLINE"].includes(decision)) {
+    return res.status(400).json({ error: "invalid_input", message: "decision must be ALLOW or DECLINE" });
+  }
+  const [own] = await query(
+    "select b.id, b.status from bookings b join listings l on l.id = b.listing_id where b.id = $1 and l.host_id = $2",
+    [req.params.id, req.user.id],
+  );
+  if (!own) return res.status(404).json({ error: "not_found" });
+  if (own.status !== "PENDING_APPROVAL") {
+    return res.status(409).json({ error: "not_pending", message: "Only PENDING_APPROVAL requests can be allowed or declined." });
+  }
+  const nextStatus = decision === "ALLOW" ? "CONFIRMED" : "DECLINED";
+  await query("update bookings set status = $1 where id = $2", [nextStatus, own.id]);
+  const [view] = await query(`${HOST_VIEW} where b.id = $1`, [own.id]);
+  res.json({ booking: view, decision });
+}));
+
 bookingsRouter.get("/api/hosts/bookings", requireUser, h(async (req, res) => {
   const rows = await query(`${HOST_VIEW} where l.host_id = $1 order by b.start_at desc`, [req.user.id]);
   res.json({ bookings: rows });
+}));
+
+bookingsRouter.get("/api/provider/requests", requireUser, h(async (req, res) => {
+  const rows = await query(`${PROVIDER_REQUEST_VIEW} where l.host_id = $1 order by b.start_at desc`, [req.user.id]);
+  res.json({ bookings: rows });
+}));
+
+bookingsRouter.get("/api/hosts/summary", requireUser, h(async (req, res) => {
+  const listings = await query(
+    `select l.id, l.title, l.charging_price_per_hr, l.parking_price_per_hr, l.status, l.reliability_score,
+       coalesce((select sum(b.duration_hours) from bookings b where b.listing_id = l.id and b.status in ('CONFIRMED', 'CHECKED_IN')), 0)::double precision as total_hours_charged,
+       coalesce((select count(*)::int from bookings b where b.listing_id = l.id and b.status = 'PENDING_APPROVAL'), 0) as pending_requests
+     from listings l where l.host_id = $1 order by l.created_at desc`,
+    [req.user.id],
+  );
+  const audits = await query(
+    `select fa.id, fa.listing_id, l.title as listing_title, fa.trigger_reason, fa.status, fa.measured_voltage_v, fa.measured_power_kw, fa.calibrated_rate_paise, fa.resolved_at
+     from freelancer_audits fa join listings l on l.id = fa.listing_id where l.host_id = $1 order by fa.created_at desc limit 20`,
+    [req.user.id],
+  );
+  res.json({ listings, audits });
 }));

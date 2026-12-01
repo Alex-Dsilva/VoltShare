@@ -56,20 +56,27 @@ export const StationDetailDrawer: React.FC<StationDetailDrawerProps> = ({
   // Poll IoT Smart Sub-Meter telemetry
   useEffect(() => {
     if (!listing) return;
+    const controller = new AbortController();
 
     const fetchTelemetry = async () => {
       try {
-        const res = await fetch(`/api/iot/telemetry/${listing.id}`);
+        const res = await fetch(`/api/iot/telemetry/${listing.id}`, { signal: controller.signal });
+        if (!res.ok) return;
         const data = await res.json();
-        setIotTelemetry(data);
-      } catch (err) {
-        console.error('Failed to fetch IoT telemetry:', err);
+        if (data?.hardware) setIotTelemetry(data);
+      } catch (err: any) {
+        if (err?.name !== 'AbortError') {
+          console.error('Failed to fetch IoT telemetry:', err);
+        }
       }
     };
 
     fetchTelemetry();
     const interval = setInterval(fetchTelemetry, 6000);
-    return () => clearInterval(interval);
+    return () => {
+      controller.abort();
+      clearInterval(interval);
+    };
   }, [listing?.id]);
 
   if (!listing) return null;
@@ -97,7 +104,7 @@ export const StationDetailDrawer: React.FC<StationDetailDrawerProps> = ({
     : 'Driver Must Carry Extension Cord';
 
   return (
-    <div className="clean-card p-6 space-y-6 animate-in fade-in duration-200">
+    <div className="p-4 pb-6 space-y-5 bg-white">
       
       {/* Top Bar matching Screen 3 Header */}
       <div className="flex items-center justify-between">

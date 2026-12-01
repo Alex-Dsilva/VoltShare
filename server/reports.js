@@ -56,11 +56,29 @@ reportsRouter.post("/api/reports", requireUser, rateLimit("reports", 60, 3_600_0
       [listing.id, req.user.id, reportType, newReport.is_operational, newReport.is_phantom, comment ?? null],
     );
     await q("update listings set reliability_score = $1, status = $2 where id = $3", [evaluation.updatedReliability, evaluation.updatedStatus, listing.id]);
+
+    let auditTask = null;
+    if (evaluation.needsFieldVerification) {
+      const [existingAudit] = await q(
+        "select id from freelancer_audits where listing_id = $1 and status = 'PENDING' limit 1",
+        [listing.id],
+      );
+      if (!existingAudit) {
+        [auditTask] = await q(
+          `insert into freelancer_audits(listing_id, trigger_reason, status, notes)
+           values ($1, 'TWO_CUSTOMER_REPORTS', 'PENDING', $2) returning id, trigger_reason, status, created_at`,
+          [listing.id, evaluation.alertMessage],
+        );
+      }
+    }
+
     return {
       status: 201,
       report: saved,
       listing: { id: listing.id, status: evaluation.updatedStatus, reliability_score: evaluation.updatedReliability },
       routeTrafficAway: evaluation.routeTrafficAway,
+      needsFieldVerification: evaluation.needsFieldVerification,
+      auditTask,
     };
   });
 
@@ -68,5 +86,11 @@ reportsRouter.post("/api/reports", requireUser, rateLimit("reports", 60, 3_600_0
   const backupRouting = outcome.routeTrafficAway
     ? findOperationalBackups(await getListing(outcome.listing.id), await availableListings(), 5.0)
     : null;
-  res.status(201).json({ report: outcome.report, listing: outcome.listing, backupRouting });
+  res.status(201).json({
+    report: outcome.report,
+    listing: outcome.listing,
+    backupRouting,
+    needsFieldVerification: outcome.needsFieldVerification,
+    auditTask: outcome.auditTask,
+  });
 }));

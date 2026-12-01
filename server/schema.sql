@@ -48,8 +48,12 @@ create table if not exists bookings (
   duration_hours double precision not null,
   vehicle_reg text,
   amount_paise int not null,
+  convenience_fee_paise int not null default 1000,
+  expected_travel_percent double precision,
+  target_soc_percent double precision,
+  range_data_consent boolean not null default false,
   status text not null default 'CONFIRMED'
-    check (status in ('CONFIRMED', 'CHECKED_IN', 'CANCELLED')),
+    check (status in ('CONFIRMED', 'CHECKED_IN', 'CANCELLED', 'PENDING_APPROVAL', 'DECLINED')),
   paid_confirmed_at timestamptz,
   created_at timestamptz not null default now(),
   check (end_at > start_at)
@@ -67,3 +71,31 @@ create table if not exists reports (
   created_at timestamptz not null default now()
 );
 create index if not exists reports_listing_created_idx on reports (listing_id, created_at);
+
+create table if not exists freelancer_audits (
+  id text primary key default gen_random_uuid()::text,
+  listing_id text not null references listings(id),
+  trigger_reason text not null,
+  status text not null default 'PENDING'
+    check (status in ('PENDING', 'VERIFIED_WORKING', 'CONFIRMED_DOWN')),
+  freelancer_name text,
+  measured_voltage_v double precision,
+  measured_power_kw double precision,
+  calibrated_rate_paise int,
+  notes text,
+  created_at timestamptz not null default now(),
+  resolved_at timestamptz
+);
+create index if not exists freelancer_audits_listing_idx on freelancer_audits (listing_id, status);
+
+create table if not exists ev_range_telemetry (
+  id text primary key default gen_random_uuid()::text,
+  driver_id text references users(id),
+  ev_model text not null,
+  distance_driven_km double precision not null,
+  soc_used_percent double precision not null,
+  expected_travel_percent double precision,
+  observed_mileage_km_per_kwh double precision,
+  permission_granted boolean not null default true,
+  created_at timestamptz not null default now()
+);

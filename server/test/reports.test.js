@@ -26,23 +26,21 @@ const report = (user, listingId, reportType = "POWER_CUT", o = {}) =>
 const state = async (id) => (await sql("select status, reliability_score from listings where id = $1", [id]))[0];
 const listedIds = async () => (await api("GET", "/api/listings")).body.listings.map((l) => l.id);
 
-test("three negative reports from three people flag the station and hide it", async () => {
+test("two negative reports from two people flag the station and hide it", async () => {
   const l = await makeListing();
   await report("a", l.id);
-  await report("b", l.id);
-  const third = await report("c", l.id);
-  assert.equal(third.status, 201);
+  const second = await report("b", l.id);
+  assert.equal(second.status, 201);
   assert.deepEqual(await state(l.id), { status: "POWER_OUTAGE", reliability_score: 0 });
   assert.ok(!(await listedIds()).includes(l.id));
-  assert.deepEqual(third.body.listing, { id: l.id, status: "POWER_OUTAGE", reliability_score: 0 });
-  assert.ok(third.body.backupRouting, "traffic is routed to backups when the station is flagged");
+  assert.deepEqual(second.body.listing, { id: l.id, status: "POWER_OUTAGE", reliability_score: 0 });
+  assert.ok(second.body.backupRouting, "traffic is routed to backups when the station is flagged");
 });
 
 test("a phantom report in the streak marks the station PHANTOM_FLAGGED", async () => {
   const l = await makeListing();
   await report("a", l.id, "BROKEN_SOCKET");
   await report("b", l.id, "PHANTOM_STATION");
-  await report("c", l.id, "POWER_CUT");
   assert.equal((await state(l.id)).status, "PHANTOM_FLAGGED");
 });
 
@@ -51,7 +49,6 @@ test("one account cannot flag a station on its own", async () => {
   await report("a", l.id);
   await sql("update reports set created_at = now() - interval '13 hours'");
   assert.equal((await report("a", l.id)).status, 201);
-  await report("b", l.id);
   assert.notEqual((await state(l.id)).status, "POWER_OUTAGE");
 });
 
@@ -104,7 +101,7 @@ test("one account's repeated reports do not keep lowering the score", async () =
     assert.equal((await report("griefer", l.id)).status, 201);
     await backdate(13);
   }
-  assert.deepEqual(await state(l.id), { status: "UNVERIFIED", reliability_score: 0.75 });
+  assert.deepEqual(await state(l.id), { status: "UNVERIFIED", reliability_score: 0.65 });
   assert.ok((await listedIds()).includes(l.id));
 });
 
@@ -122,7 +119,7 @@ test("an account's report counts for the score again after 7 days", async () => 
   await report("a", l.id);
   await backdate(8 * 24);
   await report("a", l.id);
-  assert.equal((await state(l.id)).reliability_score, 0.5);
+  assert.equal((await state(l.id)).reliability_score, 0.3);
 });
 
 test("one account's repeated check-ins do not earn the community badge", async () => {

@@ -1,18 +1,13 @@
 import React from 'react';
-import { 
-  Zap, 
-  ShieldCheck, 
-  Navigation, 
-  BarChart3, 
-  Calculator, 
-  Award, 
-  Radio, 
-  MapPin, 
-  Bell, 
-  User, 
-  Layers,
-  Gauge,
-  Car
+import {
+  Zap,
+  MapPin,
+  Compass,
+  ShieldAlert,
+  SlidersHorizontal,
+  Award,
+  Radio,
+  Plus,
 } from 'lucide-react';
 
 interface NavbarProps {
@@ -25,163 +20,110 @@ interface NavbarProps {
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
-  activeTab,
-  setActiveTab,
   driverPoints,
-  driverWallet,
   onOpenPingModal,
   onOpenOnboardModal,
 }) => {
   return (
-    <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-200/80 shadow-[0_2px_15px_-3px_rgba(0,0,0,0.04)]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-20">
-          
-          {/* Logo & Brand matching reference Luxora aesthetic */}
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-[#00e599] to-emerald-600 flex items-center justify-center shadow-[0_4px_12px_rgba(0,229,153,0.35)]">
-              <Zap className="w-6 h-6 text-slate-950 fill-current" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-extrabold text-xl text-slate-900 tracking-tight">VoltShare</span>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                  INDIA P2P
-                </span>
-              </div>
-              <p className="text-xs text-slate-700 hidden sm:block font-medium">
-                Rural Socket Sharing & Real Estate Parking
-              </p>
-            </div>
-          </div>
-
-          {/* Navigation Pill Dock (matching Screen 2 & 3 center dock) */}
-          <nav className="hidden md:flex items-center p-1.5 rounded-2xl bg-slate-100 border border-slate-200/70 shadow-inner">
-            <button
-              onClick={() => setActiveTab('explore')}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
-                activeTab === 'explore'
-                  ? 'bg-white text-slate-900 shadow-[0_2px_8px_rgba(0,0,0,0.06)]'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Explore & Map
-            </button>
-            <button
-              onClick={() => setActiveTab('vehicles')}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
-                activeTab === 'vehicles'
-                  ? 'bg-white text-slate-900 shadow-[0_2px_8px_rgba(0,0,0,0.06)]'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <Car className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Multi-EV & Socket</span>
-            </button>
-            <button
-              onClick={() => setActiveTab('pricing')}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
-                activeTab === 'pricing'
-                  ? 'bg-white text-slate-900 shadow-[0_2px_8px_rgba(0,0,0,0.06)]'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <Calculator className="w-3.5 h-3.5" />
-              <span>Dynamic Pricing</span>
-            </button>
-            <button
-              onClick={() => setActiveTab('estimator')}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
-                activeTab === 'estimator'
-                  ? 'bg-white text-slate-900 shadow-[0_2px_8px_rgba(0,0,0,0.06)]'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <BarChart3 className="w-3.5 h-3.5" />
-              <span>Traffic Estimator</span>
-            </button>
-            <button
-              onClick={() => setActiveTab('legal')}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
-                activeTab === 'legal'
-                  ? 'bg-white text-slate-900 shadow-[0_2px_8px_rgba(0,0,0,0.06)]'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <ShieldCheck className="w-3.5 h-3.5" />
-              <span>Legal & GST</span>
-            </button>
-          </nav>
-
-          {/* Right Action Elements (matching Screen 2 top right buttons) */}
-          <div className="flex items-center gap-2.5">
-            {/* Onboard Host Button */}
-            <button
-              onClick={onOpenOnboardModal}
-              className="px-3.5 py-2 rounded-full mint-cta-btn text-xs font-bold flex items-center gap-1.5"
-            >
-              <MapPin className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Onboard Host (Drop Pin)</span>
-            </button>
-
-            {/* Host Ping test */}
-            <button
-              onClick={onOpenPingModal}
-              title="Host Ping Heartbeat Test (24h verification badge)"
-              className="w-10 h-10 rounded-2xl bg-slate-100 hover:bg-slate-200 border border-slate-200 flex items-center justify-center text-slate-700 transition-all"
-            >
-              <Radio className="w-4 h-4 text-emerald-600" />
-            </button>
-
-            {/* Green Rewards Points */}
-            <div className="flex items-center gap-1.5 px-3 py-2 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-800">
-              <Award className="w-4 h-4 text-emerald-600" />
-              <span>{driverPoints} pts</span>
-            </div>
-
-            {/* User Avatar Circle */}
-            <div className="w-10 h-10 rounded-full bg-slate-900 text-white font-bold text-xs flex items-center justify-center shadow-md">
-              AL
-            </div>
-          </div>
+    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200 px-4 h-14 flex items-center justify-between">
+      {/* App Brand */}
+      <div className="flex items-center gap-2.5">
+        <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-700 to-emerald-600 flex items-center justify-center shadow-sm">
+          <Zap className="w-4 h-4 text-white fill-current" />
         </div>
-
-        {/* Mobile Navigation bar */}
-        <div className="flex md:hidden border-t border-slate-200 py-2.5 gap-1.5 overflow-x-auto">
-          <button
-            onClick={() => setActiveTab('explore')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap ${
-              activeTab === 'explore' ? 'bg-slate-900 text-white' : 'text-slate-600 bg-slate-100'
-            }`}
-          >
-            Explore & Map
-          </button>
-          <button
-            onClick={() => setActiveTab('pricing')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap ${
-              activeTab === 'pricing' ? 'bg-slate-900 text-white' : 'text-slate-600 bg-slate-100'
-            }`}
-          >
-            Dynamic Pricing
-          </button>
-          <button
-            onClick={() => setActiveTab('estimator')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap ${
-              activeTab === 'estimator' ? 'bg-slate-900 text-white' : 'text-slate-600 bg-slate-100'
-            }`}
-          >
-            Traffic Estimator
-          </button>
-          <button
-            onClick={() => setActiveTab('legal')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap ${
-              activeTab === 'legal' ? 'bg-slate-900 text-white' : 'text-slate-600 bg-slate-100'
-            }`}
-          >
-            Legal & GST
-          </button>
+        <div className="leading-tight">
+          <span className="font-bold text-[15px] text-slate-900 tracking-tight block">
+            VoltShare
+          </span>
+          <span className="text-[11px] text-slate-500 font-medium block">
+            EV Charging &amp; Parking
+          </span>
         </div>
       </div>
+
+      {/* Compact Action Bar */}
+      <div className="flex items-center gap-2">
+        <div
+          className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200/80 text-xs font-semibold text-emerald-800 tabular-nums"
+          title="Green Reward Points"
+        >
+          <Award className="w-3.5 h-3.5 text-emerald-600" />
+          <span>{driverPoints}</span>
+        </div>
+
+        <button
+          onClick={onOpenPingModal}
+          aria-label="Host Ping Heartbeat Test"
+          title="Host Ping Test"
+          className="w-9 h-9 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-700 transition-colors"
+        >
+          <Radio className="w-4 h-4 text-blue-700" />
+        </button>
+
+        <button
+          onClick={onOpenOnboardModal}
+          className="h-9 px-3 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold flex items-center gap-1 transition-colors"
+        >
+          <Plus className="w-3.5 h-3.5" />
+          <span>List Spot</span>
+        </button>
+      </div>
     </header>
+  );
+};
+
+interface AndroidBottomNavProps {
+  activeTab: string;
+  setActiveTab: (tab: string) => void;
+}
+
+const NAV_ITEMS = [
+  { id: 'explore', label: 'Explore', icon: MapPin },
+  { id: 'trip', label: 'Trip', icon: Compass },
+  { id: 'provider', label: 'Host (P)', icon: Zap },
+  { id: 'freelancer', label: 'Verify', icon: ShieldAlert },
+  { id: 'tools', label: 'Tools', icon: SlidersHorizontal },
+];
+
+export const AndroidBottomNav: React.FC<AndroidBottomNavProps> = ({
+  activeTab,
+  setActiveTab,
+}) => {
+  const normalizedTab = ['vehicles', 'pricing', 'estimator', 'legal'].includes(activeTab)
+    ? 'tools'
+    : activeTab;
+
+  return (
+    <nav
+      aria-label="Primary Android Navigation"
+      className="sticky bottom-0 z-40 bg-white border-t border-slate-200 px-2 py-1.5 grid grid-cols-5 gap-1"
+    >
+      {NAV_ITEMS.map((item) => {
+        const Icon = item.icon;
+        const isActive = normalizedTab === item.id;
+        return (
+          <button
+            key={item.id}
+            onClick={() => setActiveTab(item.id)}
+            className="min-h-[50px] flex flex-col items-center justify-center gap-1 rounded-xl transition-colors"
+          >
+            <span
+              className={`px-3.5 py-1 rounded-full transition-colors ${
+                isActive ? 'bg-blue-50 text-blue-700' : 'text-slate-500'
+              }`}
+            >
+              <Icon className="w-4 h-4" />
+            </span>
+            <span
+              className={`text-[11px] font-semibold leading-none ${
+                isActive ? 'text-blue-700' : 'text-slate-500'
+              }`}
+            >
+              {item.label}
+            </span>
+          </button>
+        );
+      })}
+    </nav>
   );
 };

@@ -19,14 +19,30 @@ function rowToListing(row, reports = []) {
 
 async function toListings(rows) {
   if (!rows.length) return [];
+  const ids = rows.map((r) => r.id);
   // Latest report per person, so one account's repeated check-ins never look like several drivers.
   const recent = await query(
     `select distinct on (listing_id, user_id) listing_id, is_operational, is_phantom, created_at from reports
      where listing_id = any($1) and created_at > now() - interval '7 days'
      order by listing_id, user_id, created_at desc`,
-    [rows.map((r) => r.id)],
+    [ids],
   );
-  return rows.map((row) => rowToListing(row, recent.filter((r) => r.listing_id === row.id)));
+  // Active reservations covering right now (no driver PII exposed)
+  const activeReservations = await query(
+    `select listing_id, start_at, end_at, status from bookings
+     where listing_id = any($1)
+       and status in ('CONFIRMED', 'CHECKED_IN')
+       and start_at <= now() and end_at > now()
+     order by end_at desc`,
+    [ids],
+  );
+  return rows.map((row) => {
+    const listing = rowToListing(row, recent.filter((r) => r.listing_id === row.id));
+    const active = activeReservations.find((b) => b.listing_id === row.id);
+    listing.reservation_status = active ? "RESERVED" : "AVAILABLE";
+    listing.next_available_at = active ? active.end_at : null;
+    return listing;
+  });
 }
 
 export async function listListings({ lat, lng, radiusKm = 25, serviceType, includeFlagged = false, limit = 200 } = {}) {
