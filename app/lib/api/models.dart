@@ -190,6 +190,7 @@ class Booking {
     required this.status,
     this.vehicleReg,
     this.paidConfirmedAt,
+    this.driverPaidAt,
     this.payment,
     this.hostPhone,
   });
@@ -209,6 +210,7 @@ class Booking {
         amountPaise: _int(j['amount_paise']),
         status: j['status'] as String,
         paidConfirmedAt: _timeOrNull(j['paid_confirmed_at']),
+        driverPaidAt: _timeOrNull(j['driver_paid_at']),
         payment: j['payment'] == null ? null : Payment.fromJson(j['payment'] as Map<String, dynamic>),
         hostPhone: j['host_phone'] as String?,
       );
@@ -227,6 +229,9 @@ class Booking {
   final int amountPaise;
   final String status;
   final DateTime? paidConfirmedAt;
+
+  /// When the driver tapped "I've paid"; only the host's [paidConfirmedAt] proves it.
+  final DateTime? driverPaidAt;
   final Payment? payment;
   final String? hostPhone;
 }
@@ -243,6 +248,7 @@ class HostBooking {
     required this.status,
     this.vehicleReg,
     this.paidConfirmedAt,
+    this.driverPaidAt,
   });
 
   factory HostBooking.fromJson(Map<String, dynamic> j) => HostBooking(
@@ -256,6 +262,7 @@ class HostBooking {
         amountPaise: _int(j['amount_paise']),
         status: j['status'] as String,
         paidConfirmedAt: _timeOrNull(j['paid_confirmed_at']),
+        driverPaidAt: _timeOrNull(j['driver_paid_at']),
       );
 
   final String id;
@@ -268,6 +275,7 @@ class HostBooking {
   final int amountPaise;
   final String status;
   final DateTime? paidConfirmedAt;
+  final DateTime? driverPaidAt;
 }
 
 class Profile {

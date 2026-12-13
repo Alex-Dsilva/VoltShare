@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
+import '../range/range_model.dart';
 import 'models.dart';
 
 /// Where the client gets its auth headers (Firebase token, or the dev stub).
@@ -165,6 +166,10 @@ class ApiClient {
 
   Future<Booking> checkIn(String id) async => Booking.fromJson(_map(_map(await _send('POST', '/api/bookings/$id/check-in'))['booking']));
 
+  /// The driver says they paid; the host still confirms.
+  Future<Booking> driverPaid(String id) async =>
+      Booking.fromJson(_map(_map(await _send('POST', '/api/bookings/$id/driver-paid'))['booking']));
+
   /// Works for the driver and the host; the response shapes differ, so nothing is parsed.
   Future<void> cancel(String id) async {
     await _send('POST', '/api/bookings/$id/cancel');
@@ -212,6 +217,31 @@ class ApiClient {
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw ApiException(status: response.statusCode, code: 'upload_failed');
     }
+  }
+
+  // ---- range learner ----
+
+  Future<void> shareTrip({required String evModel, required DriveMode mode, required double km, required double socUsed}) async {
+    await _send('POST', '/api/range/trips', body: {
+      'consent': true,
+      'ev_model': evModel,
+      'drive_mode': mode.apiValue,
+      'distance_km': km,
+      'soc_used_percent': socUsed,
+    });
+  }
+
+  /// Other drivers' figure for this model, by mode.
+  Future<Map<DriveMode, CrowdFigure>> crowdRange(String evModel) async {
+    final json = _map(await _send('GET', '/api/range/crowd', query: {'ev_model': evModel}));
+    return {
+      for (final m in json['modes'] as List)
+        DriveMode.fromApi(_map(m)['drive_mode'] as String): CrowdFigure(
+          trips: (_map(m)['trips'] as num).toInt(),
+          km: (_map(m)['km'] as num).toDouble(),
+          kmPerPercent: (_map(m)['km_per_percent'] as num).toDouble(),
+        ),
+    };
   }
 
   // ---- reference data ----

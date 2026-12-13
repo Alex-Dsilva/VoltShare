@@ -4,7 +4,6 @@ import 'package:latlong2/latlong.dart';
 
 import '../api/api_client.dart';
 import '../api/models.dart';
-import '../config.dart';
 import '../strings.dart';
 import '../util/errors.dart';
 import '../util/location.dart';
@@ -12,6 +11,7 @@ import '../util/money.dart';
 import '../util/photo_upload.dart';
 import '../util/validators.dart';
 import '../widgets/listen_button.dart';
+import '../widgets/map_bits.dart';
 import '../widgets/service_tile.dart';
 
 const _defaultCenter = LatLng(12.9716, 77.5946); // Bengaluru, used when there is no GPS fix
@@ -24,22 +24,22 @@ Widget mapPinPicker(BuildContext context, LatLng center, LatLng? pin, ValueChang
   return SizedBox(
     height: 260,
     child: ClipRRect(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(20),
       child: FlutterMap(
         options: MapOptions(initialCenter: pin ?? center, initialZoom: 14, onTap: (_, point) => onChanged(point)),
         children: [
-          TileLayer(urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', userAgentPackageName: appPackageName),
+          stationTiles(context),
           MarkerLayer(markers: [
             if (pin != null)
               Marker(
                 point: pin,
-                width: 48,
-                height: 48,
+                width: StationPin.width,
+                height: StationPin.height,
                 alignment: Alignment.topCenter,
-                child: const Icon(Icons.location_pin, size: 44, color: Colors.red),
+                child: StationPin(color: Theme.of(context).colorScheme.primary),
               ),
           ]),
-          const RichAttributionWidget(attributions: [TextSourceAttribution('© OpenStreetMap contributors')]),
+          const RichAttributionWidget(attributions: [TextSourceAttribution(mapCredit)]),
         ],
       ),
     ),
@@ -422,7 +422,7 @@ class _HostOnboardingScreenState extends State<HostOnboardingScreen> {
         const SizedBox(height: 12),
         if (_photo != null)
           ClipRRect(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(20),
             child: Image.memory(
               _photo!.bytes,
               height: 220,

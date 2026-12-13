@@ -51,3 +51,4 @@ app.*.map.json
 *.jks
 key.properties
 .env
+/android/build/

@@ -4,13 +4,13 @@ import 'package:latlong2/latlong.dart';
 
 import '../api/api_client.dart';
 import '../api/models.dart';
-import '../config.dart';
 import '../strings.dart';
 import '../util/badge_style.dart';
 import '../util/errors.dart';
 import '../util/location.dart';
 import '../util/service_icons.dart';
 import '../widgets/listen_button.dart';
+import '../widgets/map_bits.dart';
 import 'station_card.dart';
 
 const _defaultCenter = LatLng(12.9716, 77.5946); // Bengaluru, used when location is unavailable
@@ -97,7 +97,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
   Widget _chip(String label, ServiceType? value) => Padding(
         padding: const EdgeInsets.only(right: 8),
         child: ChoiceChip(
-          avatar: Icon(serviceIcon(value ?? ServiceType.both)),
+          showCheckmark: false,
+          avatar: Icon(serviceIcon(value ?? ServiceType.both), color: _filter == value ? Theme.of(context).colorScheme.onPrimary : null),
           label: Text(label),
           selected: _filter == value,
           onSelected: (_) => _setFilter(value),
@@ -111,42 +112,66 @@ class _ExploreScreenState extends State<ExploreScreen> {
     return '${Strings.placesFound(_listings.length)} $first';
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return SafeArea(
-      child: Column(
+  Widget _header() => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 4, 0),
+            padding: const EdgeInsets.fromLTRB(20, 12, 8, 4),
             child: Row(
               children: [
-                Expanded(
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(children: [
-                      _chip(Strings.filterBoth, null),
-                      _chip(Strings.filterCharging, ServiceType.charging),
-                      _chip(Strings.filterParking, ServiceType.parking),
-                    ]),
-                  ),
-                ),
+                Expanded(child: Text(Strings.exploreTitle, style: Theme.of(context).textTheme.headlineSmall)),
                 ListenButton(text: _spoken),
-                IconButton(
+                IconButton.filledTonal(
                   tooltip: _showMap ? Strings.showList : Strings.showMap,
-                  icon: Icon(_showMap ? Icons.list : Icons.map_outlined),
+                  icon: Icon(_showMap ? Icons.view_agenda_outlined : Icons.map_outlined),
                   onPressed: () => setState(() => _showMap = !_showMap),
                 ),
               ],
             ),
           ),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+            child: Row(children: [
+              _chip(Strings.filterBoth, null),
+              _chip(Strings.filterCharging, ServiceType.charging),
+              _chip(Strings.filterParking, ServiceType.parking),
+            ]),
+          ),
           if (_located && _position == null)
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
               child: Text(Strings.locationHint, style: Theme.of(context).textTheme.bodySmall),
             ),
-          Expanded(child: _body()),
         ],
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final mapReady = _showMap && _error == null && !(_loading && _listings.isEmpty);
+    if (mapReady) {
+      // Map-first, edge to edge, with the controls floating on a card above it.
+      return Stack(children: [
+        Positioned.fill(child: _body()),
+        SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+            child: Material(
+              color: Theme.of(context).colorScheme.surface,
+              elevation: 6,
+              shadowColor: Colors.black38,
+              borderRadius: BorderRadius.circular(20),
+              child: _header(),
+            ),
+          ),
+        ),
+      ]);
+    }
+    return SafeArea(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [_header(), Expanded(child: _body())],
       ),
     );
   }
@@ -173,13 +198,16 @@ class _ExploreScreenState extends State<ExploreScreen> {
       onRefresh: () => _load(askLocationAgain: true),
       child: _listings.isEmpty
           ? ListView(children: [
+              const SizedBox(height: 64),
+              Icon(Icons.ev_station_outlined, size: 64, color: Theme.of(context).colorScheme.outline),
               Padding(
-                padding: const EdgeInsets.all(32),
-                child: Text(Strings.emptyStations, textAlign: TextAlign.center),
+                padding: const EdgeInsets.all(24),
+                child: Text(Strings.emptyStations, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium),
               ),
             ])
           : ListView.builder(
               physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.only(bottom: 16),
               itemCount: _listings.length,
               itemBuilder: (context, i) => StationCard(listing: _listings[i], onTap: () => widget.onOpen(_listings[i])),
             ),
@@ -197,27 +225,42 @@ class _StationMap extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return FlutterMap(
-      options: MapOptions(initialCenter: center, initialZoom: 10),
+      options: MapOptions(
+        initialCenter: center,
+        initialZoom: 10,
+        // Open framed on the results, clear of the floating header at the top.
+        initialCameraFit: listings.isEmpty
+            ? null
+            : CameraFit.coordinates(
+                coordinates: [for (final l in listings) LatLng(l.latitude, l.longitude)],
+                padding: const EdgeInsets.fromLTRB(48, 280, 48, 64),
+                maxZoom: 15,
+              ),
+      ),
       children: [
-        // shortcut: OpenStreetMap's public tile server is for light use; switch to a free-tier tile provider (MapTiler, Stadia) before real traffic.
-        TileLayer(urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', userAgentPackageName: appPackageName),
+        stationTiles(context),
         MarkerLayer(markers: [
           for (final l in listings)
             Marker(
               point: LatLng(l.latitude, l.longitude),
-              width: 48,
-              height: 48,
+              width: StationPin.width,
+              height: StationPin.height,
+              alignment: Alignment.topCenter,
               child: Semantics(
                 button: true,
                 label: l.title,
                 child: GestureDetector(
                   onTap: () => onTap(l),
-                  child: Icon(Icons.ev_station, size: 40, color: badgeStyle(l.verificationBadge).color),
+                  // Earned trust shows in brand green; unverified places stay grey.
+                  child: StationPin(
+                    color: badgeStyle(l.verificationBadge).strong ? Theme.of(context).colorScheme.primary : const Color(0xFF6B7280),
+                    icon: serviceIcon(l.services),
+                  ),
                 ),
               ),
             ),
         ]),
-        const RichAttributionWidget(attributions: [TextSourceAttribution('© OpenStreetMap contributors')]),
+        const RichAttributionWidget(attributions: [TextSourceAttribution(mapCredit)]),
       ],
     );
   }

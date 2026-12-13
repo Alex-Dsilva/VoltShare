@@ -21,3 +21,24 @@ Future<PickedPhoto?> pickPhotoFromCamera() async {
   if (file == null) return null;
   return (bytes: await file.readAsBytes(), contentType: 'image/jpeg');
 }
+
+const _screen = MethodChannel('amppark/screen');
+
+/// Stops the screen from sleeping (navigation). Does nothing where the channel is missing (tests).
+Future<void> keepScreenOn(bool on) async {
+  try {
+    await _screen.invokeMethod<void>('keepOn', on);
+  } on Object {
+    // no platform side
+  }
+}
+
+/// "+91 98450 12345" or "9845012345" → the digits a dialer and WhatsApp accept, with India's code.
+String phoneDigits(String phone) {
+  final d = phone.replaceAll(RegExp(r'[^0-9]'), '');
+  return d.length == 10 ? '91$d' : d;
+}
+
+Uri callUri(String phone) => Uri(scheme: 'tel', path: '+${phoneDigits(phone)}');
+Uri whatsAppUri(String phone, [String text = '']) =>
+    Uri.https('wa.me', '/${phoneDigits(phone)}', text.isEmpty ? null : {'text': text});

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
@@ -8,7 +10,14 @@ import '../strings.dart';
 import '../util/location.dart';
 import '../util/photo_upload.dart';
 import '../util/platform_actions.dart';
+import '../notify/notifier.dart';
+import '../util/money.dart';
+import 'package:latlong2/latlong.dart';
 import 'bookings.dart';
+import 'charging_session.dart';
+import 'drive.dart';
+import 'navigation.dart';
+import 'pay_sheet.dart';
 import 'explore.dart';
 import 'host_home.dart';
 import 'host_onboarding.dart';
@@ -16,7 +25,7 @@ import 'legal.dart';
 import 'profile.dart';
 import 'station.dart';
 
-/// The signed-in app: four tabs sharing one API client.
+/// The signed-in app: five tabs sharing one API client.
 class HomeShell extends StatefulWidget {
   const HomeShell({
     super.key,
@@ -54,7 +63,27 @@ class _HomeShellState extends State<HomeShell> {
   void _goTo(int index) {
     setState(() => _index = index);
     if (index == 1) _bookingsRefresh.value++; // show the latest bookings and payment state
-    if (index == 2) _hostRefresh.value++; // show new bookings on the host's places
+    if (index == 3) _hostRefresh.value++; // show new bookings on the host's places
+  }
+
+  void _navigate(LatLng to, String title) {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => NavigationScreen(destination: to, title: title, location: widget.location, api: widget.api, session: widget.session),
+    ));
+  }
+
+  void _charge(Booking b) {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => ChargingSessionScreen(api: widget.api, session: widget.session, booking: b, launch: launchExternal),
+    ));
+  }
+
+  /// Straight after booking: confirm by notification and open the payment step, so paying is never a hunt.
+  Future<void> _afterBooking(Booking b) async {
+    unawaited(Notifier.instance.bookingConfirmed(bookingId: b.id, place: b.listingTitle, amount: rupees(b.amountPaise), startsAt: b.startAt));
+    if (b.payment == null) return;
+    await showPaySheet(context, api: widget.api, booking: b, launch: launchExternal, copy: copyToClipboard);
+    _bookingsRefresh.value++;
   }
 
   void _open(Listing listing) {
@@ -67,10 +96,12 @@ class _HomeShellState extends State<HomeShell> {
           builder: (_) => const LegalScreen(title: Strings.termsTitle, body: Strings.termsBody),
         )),
         // Back to the shell on the Bookings tab, where the payment details live.
-        onBooked: (_) {
+        onBooked: (booking) {
           Navigator.of(context).pop();
           _goTo(1);
+          _afterBooking(booking);
         },
+        onNavigate: () => _navigate(LatLng(listing.latitude, listing.longitude), listing.title),
       ),
     ));
   }
@@ -82,7 +113,15 @@ class _HomeShellState extends State<HomeShell> {
         index: _index,
         children: [
           ExploreScreen(api: widget.api, location: widget.location, onOpen: _open),
-          BookingsScreen(api: widget.api, launch: launchExternal, copy: copyToClipboard, refresh: _bookingsRefresh),
+          BookingsScreen(
+            api: widget.api,
+            launch: launchExternal,
+            copy: copyToClipboard,
+            refresh: _bookingsRefresh,
+            onNavigate: (b) => _navigate(LatLng(b.latitude, b.longitude), b.listingTitle),
+            onCharge: _charge,
+          ),
+          DriveScreen(api: widget.api, session: widget.session, location: widget.location),
           HostHomeScreen(
             api: widget.api,
             location: widget.location,
@@ -99,6 +138,7 @@ class _HomeShellState extends State<HomeShell> {
         destinations: const [
           NavigationDestination(icon: Icon(Icons.explore_outlined), selectedIcon: Icon(Icons.explore), label: Strings.tabExplore),
           NavigationDestination(icon: Icon(Icons.event_outlined), selectedIcon: Icon(Icons.event), label: Strings.tabBookings),
+          NavigationDestination(icon: Icon(Icons.battery_5_bar_outlined), selectedIcon: Icon(Icons.battery_charging_full), label: Strings.tabDrive),
           NavigationDestination(icon: Icon(Icons.storefront_outlined), selectedIcon: Icon(Icons.storefront), label: Strings.tabHost),
           NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: Strings.tabProfile),
         ],

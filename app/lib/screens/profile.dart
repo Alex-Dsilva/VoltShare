@@ -195,12 +195,29 @@ class _ProfileFormState extends State<_ProfileForm> {
     final theme = Theme.of(context);
     return SafeArea(
       child: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
         children: [
           Text(Strings.profileTitle, style: theme.textTheme.headlineSmall),
-          const SizedBox(height: 8),
-          if (_current.email != null)
-            ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.account_circle_outlined), title: Text(_current.email!)),
+          const SizedBox(height: 16),
+          Row(children: [
+            CircleAvatar(
+              radius: 32,
+              backgroundColor: theme.colorScheme.primary,
+              child: Text(
+                (_current.fullName?.trim().isNotEmpty ?? false) ? _current.fullName!.trim()[0].toUpperCase() : '?',
+                style: theme.textTheme.headlineMedium?.copyWith(color: theme.colorScheme.onPrimary),
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                if (_current.fullName?.trim().isNotEmpty ?? false) Text(_current.fullName!, style: theme.textTheme.titleLarge),
+                if (_current.email != null)
+                  Text(_current.email!, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+              ]),
+            ),
+          ]),
+          const SizedBox(height: 24),
           _field('name-field', _name, Strings.fullNameLabel, _nameError, caps: TextCapitalization.words),
           _field('phone-field', _phone, Strings.phoneLabel, _phoneError, type: TextInputType.phone),
           _field('evmodel-field', _evModel, Strings.evModelLabel, _evError),

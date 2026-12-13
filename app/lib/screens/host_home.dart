@@ -13,6 +13,8 @@ import '../util/photo_upload.dart';
 import '../util/validators.dart';
 import 'bookings.dart' show statusLabel;
 import 'host_onboarding.dart';
+import '../util/service_icons.dart';
+import '../widgets/status_chip.dart';
 import 'station_card.dart' show ratesText;
 
 const _live = {'CONFIRMED', 'CHECKED_IN', 'COMPLETED'};
@@ -205,15 +207,12 @@ class _HostHomeScreenState extends State<HostHomeScreen> {
           padding: const EdgeInsets.only(bottom: 24),
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+              padding: const EdgeInsets.fromLTRB(20, 12, 16, 4),
               child: Text(Strings.hostTitle, style: theme.textTheme.headlineSmall),
             ),
             _earningsCard(theme, money),
             for (final l in _listings) _listingCard(theme, l),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-              child: Text(Strings.hostBookingsTitle, style: theme.textTheme.titleMedium),
-            ),
+            const SectionLabel(Strings.hostBookingsTitle),
             if (_bookings.isEmpty)
               const Padding(padding: EdgeInsets.fromLTRB(16, 4, 16, 8), child: Text(Strings.noHostBookings)),
             for (final b in _bookings) _bookingCard(theme, b),
@@ -238,17 +237,20 @@ class _HostHomeScreenState extends State<HostHomeScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(label, style: theme.textTheme.bodySmall),
-              Text(rupees(paise), style: theme.textTheme.titleLarge),
+              Text(label, style: theme.textTheme.labelLarge?.copyWith(color: theme.colorScheme.onPrimary.withValues(alpha: 0.8))),
+              const SizedBox(height: 4),
+              Text(rupees(paise), style: theme.textTheme.headlineMedium?.copyWith(color: theme.colorScheme.onPrimary)),
             ],
           ),
         );
     return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      color: theme.colorScheme.primary,
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(20),
         child: Row(children: [
           figure(Strings.earningsReceived, money.confirmedToday),
+          Container(width: 1, height: 48, margin: const EdgeInsets.only(right: 16), color: theme.colorScheme.onPrimary.withValues(alpha: 0.25)),
           figure(Strings.earningsWaiting, money.awaiting),
         ]),
       ),
@@ -261,24 +263,39 @@ class _HostHomeScreenState extends State<HostHomeScreen> {
         ? Strings.neverChecked
         : Strings.lastChecked(DateFormat('d MMM, h:mm a').format(l.lastPingedAt!.toLocal()));
     return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(color: theme.colorScheme.primaryContainer, borderRadius: BorderRadius.circular(12)),
+                child: Icon(serviceIcon(l.services), size: 24, color: theme.colorScheme.primary),
+              ),
+              const SizedBox(width: 12),
               Expanded(child: Text(l.title, style: theme.textTheme.titleMedium)),
-              Text(badge.label, style: theme.textTheme.labelSmall?.copyWith(color: badge.color)),
+              StatusChip(badge.label, color: badge.strong ? theme.colorScheme.primary : null),
             ]),
-            Text(ratesText(l)),
+            const SizedBox(height: 12),
+            Divider(height: 1, color: theme.colorScheme.outlineVariant),
+            const SizedBox(height: 10),
+            Text(ratesText(l), style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text(Strings.availableNow),
               value: l.available,
               onChanged: _busy.contains(l.id) ? null : (v) => _setAvailable(l, v),
             ),
-            Text(when, style: theme.textTheme.bodySmall),
+            Row(children: [
+              Icon(Icons.wifi_tethering, size: 14, color: theme.colorScheme.onSurfaceVariant),
+              const SizedBox(width: 6),
+              Text(when, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+            ]),
+            const SizedBox(height: 4),
             Wrap(
               spacing: 8,
               children: [
@@ -307,19 +324,20 @@ class _HostHomeScreenState extends State<HostHomeScreen> {
       ServiceType.overnight => Strings.serviceOvernight,
     };
     return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(children: [
-              Expanded(child: Text(b.listingTitle, style: theme.textTheme.titleSmall)),
-              Chip(label: Text(statusLabel(b.status))),
+              Expanded(child: Text(b.listingTitle, style: theme.textTheme.titleMedium)),
+              StatusChip(statusLabel(b.status), color: live ? theme.colorScheme.primary : null),
             ]),
-            Text(when),
-            Text('$service · ${rupees(b.amountPaise)}'),
-            if (b.vehicleReg != null) Text(Strings.vehicleLine(b.vehicleReg!)),
+            const SizedBox(height: 4),
+            DetailRow(Icons.schedule, Text(when)),
+            DetailRow(Icons.receipt_long_outlined, Text('$service · ${rupees(b.amountPaise)}')),
+            if (b.vehicleReg != null) DetailRow(Icons.directions_car_outlined, Text(Strings.vehicleLine(b.vehicleReg!))),
             if (paid)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
@@ -327,6 +345,15 @@ class _HostHomeScreenState extends State<HostHomeScreen> {
                   Icon(Icons.check_circle, size: 18, color: theme.colorScheme.primary),
                   const SizedBox(width: 6),
                   const Text(Strings.received),
+                ]),
+              )
+            else if (live && b.driverPaidAt != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Row(children: [
+                  Icon(Icons.notifications_active_outlined, size: 18, color: theme.colorScheme.secondary),
+                  const SizedBox(width: 6),
+                  const Expanded(child: Text(Strings.driverSaysPaid)),
                 ]),
               ),
             Wrap(

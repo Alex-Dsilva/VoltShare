@@ -58,6 +58,8 @@ create table if not exists bookings (
   created_at timestamptz not null default now(),
   check (end_at > start_at)
 );
+-- The driver's own "I've paid" tap; the host's paid_confirmed_at stays the record.
+alter table bookings add column if not exists driver_paid_at timestamptz;
 create index if not exists bookings_listing_start_idx on bookings (listing_id, start_at);
 
 create table if not exists reports (
@@ -99,3 +101,6 @@ create table if not exists ev_range_telemetry (
   permission_granted boolean not null default true,
   created_at timestamptz not null default now()
 );
+-- ECO / NORMAL / SPORT for trips logged by the app's range learner; null for older rows.
+alter table ev_range_telemetry add column if not exists drive_mode text;
+create index if not exists ev_range_telemetry_model_idx on ev_range_telemetry (ev_model, drive_mode);

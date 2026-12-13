@@ -13,7 +13,9 @@ class Strings {
 
   // Navigation
   static const tabExplore = 'Explore';
+  static const exploreTitle = 'Charge & park nearby';
   static const tabBookings = 'Bookings';
+  static const tabDrive = 'Range';
   static const tabHost = 'Host';
   static const tabProfile = 'Profile';
   static const comingSoon = 'Coming soon';
@@ -129,6 +131,9 @@ class Strings {
   static const earningsReceived = 'Received today';
   static const earningsWaiting = 'Waiting for payment';
   static const availableNow = 'Available now';
+  static const statusOpen = 'Available';
+  static const statusClosed = 'Not available';
+  static const pricesTitle = 'Prices';
   static const pingNow = 'Ping now';
   static String lastChecked(String when) => 'Last checked: $when';
   static const neverChecked = 'Never checked';
@@ -222,4 +227,85 @@ class Strings {
   static const errAlreadyReported = 'You already reported this place recently. Thanks!';
   static const errTooManyListings = 'You’ve reached the limit of 10 places.';
   static const errUploadsNotConfigured = 'Photo upload isn’t available yet. Please try again later.';
+
+  // Contact the host
+  static const callHost = 'Call host';
+  static const whatsAppHost = 'WhatsApp';
+  static String couldNotOpen(String phone) => 'Couldn’t open the app. The host’s number is $phone';
+  static const questionsContactHost = 'Questions? Contact the host';
+  static String whatsAppAboutBooking(String place) => 'Hi, I have an AmpPark booking at $place.';
+  static String whatsAppSocketDown(String place) => 'Hi, I’m at $place for my AmpPark booking and the socket is not working. Can you help?';
+
+  // Payment
+  static const payTitle = 'Pay the host directly';
+  static String payWithUpi(String amount) => 'Pay $amount with UPI';
+  static const payStep1 = 'Pay in your UPI app (GPay, PhonePe, Paytm, BHIM)';
+  static const payStep2 = 'Come back and tap “I’ve paid”';
+  static const payStep3 = 'The host confirms they received it';
+  static const iHavePaid = 'I’ve paid';
+  static const waitingForHost = 'You said you paid. Waiting for the host to confirm.';
+  static const viewPayment = 'Payment';
+  static const unpaid = 'Not paid yet';
+  static const driverSaysPaid = 'The driver says they paid. Check your UPI app, then tap Received.';
+
+  // Charging session
+  static const chargingTitle = 'Charging';
+  static const openCharging = 'Charging timer';
+  static const timeLeft = 'left';
+  static const startsIn = 'until start';
+  static const timeUp = 'Time’s up, please unplug';
+  static const energyAdded = 'energy added';
+  static const batteryAdded = 'battery';
+  static const rangeAdded = 'range';
+  static const setEvForEstimate = 'Choose your EV on the Range tab to see the energy added.';
+  static const socketNotWorking = 'Socket not working?';
+  static const socketHelp = 'Call or WhatsApp the host. If they can’t fix it, report the place so others know.';
+  static const noHostPhone = 'The host has not added a phone number.';
+  static const stopTimer = 'Stop timer';
+
+  // Navigation
+  static const navigate = 'Navigate';
+  static String navigatingTo(String place) => 'Navigating to $place';
+  static const navNoLocation = 'Turn on location to navigate.';
+  static const navNoRoute = 'Couldn’t find a route. Check your internet.';
+  static const findingRoute = 'Finding route…';
+  static const rerouting = 'Rerouting';
+  static const arrived = 'You have arrived';
+  static String inDistance(String d) => 'In $d';
+  static const recenter = 'Re-centre';
+  static const mute = 'Mute voice';
+  static const unmute = 'Unmute voice';
+  static const endNav = 'End';
+  static String arriveWith(int soc) => 'You’ll arrive with about $soc% battery';
+  static const notEnoughCharge = 'Not enough charge to get there';
+
+  // Range learner
+  static const driveTitle = 'Your real range';
+  static const yourEv = 'Your EV';
+  static const driveLoadFailed = 'We couldn’t load the EV list.';
+  static const realRange = 'Real range right now';
+  static String rangeBand(int low, int high) => 'Plan for $low km · up to $high km';
+  static String vsRated(int km) => 'Your dashboard-style estimate would say $km km';
+  static const basisRated = 'Based on the maker’s figure. Log a drive to make it yours.';
+  static const basisThisDrive = 'Based mostly on this drive';
+  static String basisYourDrives(int n) => 'Based on your $n drive${n == 1 ? '' : 's'}';
+  static String basisCrowd(int n) => 'Based on $n drives by AmpPark users with this EV';
+  static const batteryNow = 'Battery now';
+  static const updateSocHint = 'Tap − each time your dashboard drops a percent.';
+  static const kmDriven = 'km driven';
+  static const batteryUsed = 'battery used';
+  static const kmPerPercent = 'km per 1%';
+  static const startDrive = 'Start a drive';
+  static const endDrive = 'End drive';
+  static const driveHowTo = 'Set your battery %, start a drive, and lower the % as your dashboard drops. GPS measures the distance.';
+  static const loggingDrive = 'Measuring your drive for the range estimate';
+  static const driveTooShort = 'Too short to learn from: drive at least 2 km and use at least 2%.';
+  static String driveSaved(String km, int used) => 'Saved: $km km on $used%.';
+  static const recentDrives = 'Recent drives';
+  static String fullChargeKm(int km) => '$km km on a full charge';
+  static const shareTitle = 'Help other EV drivers?';
+  static const shareBody =
+      'Share this drive’s distance, battery used and mode, with no location or name, so drivers with the same EV get a realistic range.';
+  static const shareYes = 'Share';
+  static const shareNo = 'Not now';
 }

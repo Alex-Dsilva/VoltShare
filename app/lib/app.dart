@@ -8,6 +8,7 @@ import 'config.dart';
 import 'screens/home_shell.dart';
 import 'screens/sign_in.dart';
 import 'strings.dart';
+import 'theme.dart';
 import 'util/location.dart';
 
 class AmpParkApp extends StatefulWidget {
@@ -50,12 +51,12 @@ class _AmpParkAppState extends State<AmpParkApp> {
 
   @override
   Widget build(BuildContext context) {
-    const seed = Color(0xFF00A86B);
     return MaterialApp(
       navigatorKey: _navigatorKey,
+      debugShowCheckedModeBanner: false,
       title: Strings.appName,
-      theme: ThemeData(colorSchemeSeed: seed, useMaterial3: true),
-      darkTheme: ThemeData(colorSchemeSeed: seed, brightness: Brightness.dark, useMaterial3: true),
+      theme: buildTheme(Brightness.light),
+      darkTheme: buildTheme(Brightness.dark),
       // Above the navigator, so pages and bottom sheets opened later can speak too.
       builder: (context, child) => widget.speaker == null ? child! : SpeakerScope(speaker: widget.speaker!, child: child!),
       home: ListenableBuilder(

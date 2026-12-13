@@ -21,7 +21,7 @@ const BLOCKING = "('CONFIRMED', 'CHECKED_IN')";
 
 const DRIVER_VIEW = `select b.id, b.listing_id, b.service_selected, b.start_at, b.end_at, b.duration_hours, b.vehicle_reg,
     b.amount_paise, b.convenience_fee_paise, b.expected_travel_percent, b.target_soc_percent, b.range_data_consent,
-    b.paid_confirmed_at, ${EFFECTIVE} as status, l.title as listing_title, l.address as listing_address,
+    b.paid_confirmed_at, b.driver_paid_at, ${EFFECTIVE} as status, l.title as listing_title, l.address as listing_address,
     l.latitude, l.longitude, u.full_name as host_name, u.upi_id as host_upi, u.phone as host_phone
   from bookings b join listings l on l.id = b.listing_id join users u on u.id = l.host_id`;
 
@@ -149,12 +149,27 @@ bookingsRouter.post("/api/bookings/:id/cancel", requireUser, h(async (req, res) 
 }));
 
 const HOST_VIEW = `select b.id, b.listing_id, l.title as listing_title, b.start_at, b.end_at, b.service_selected, b.vehicle_reg,
-    b.amount_paise, ${EFFECTIVE} as status, b.paid_confirmed_at
+    b.amount_paise, ${EFFECTIVE} as status, b.paid_confirmed_at, b.driver_paid_at
   from bookings b join listings l on l.id = b.listing_id`;
 
 const PROVIDER_REQUEST_VIEW = `select b.id, b.listing_id, l.title as listing_title, b.start_at, b.end_at, b.duration_hours, b.service_selected, b.vehicle_reg,
-    b.amount_paise, b.convenience_fee_paise, b.expected_travel_percent, b.target_soc_percent, ${EFFECTIVE} as status, b.paid_confirmed_at
+    b.amount_paise, b.convenience_fee_paise, b.expected_travel_percent, b.target_soc_percent, ${EFFECTIVE} as status, b.paid_confirmed_at, b.driver_paid_at
   from bookings b join listings l on l.id = b.listing_id`;
+
+// The driver says they paid, so the host knows to check their UPI app. It proves nothing; only the host's /paid does.
+bookingsRouter.post("/api/bookings/:id/driver-paid", requireUser, h(async (req, res) => {
+  const done = await query(
+    `update bookings b set driver_paid_at = coalesce(b.driver_paid_at, now())
+     where b.id = $1 and b.driver_id = $2 and ${EFFECTIVE} in ('CONFIRMED', 'CHECKED_IN', 'COMPLETED') returning b.id`,
+    [req.params.id, req.user.id],
+  );
+  if (!done.length) {
+    const [own] = await query("select id from bookings where id = $1 and driver_id = $2", [req.params.id, req.user.id]);
+    return res.status(own ? 409 : 404).json({ error: own ? "not_payable" : "not_found" });
+  }
+  const [view] = await query(`${DRIVER_VIEW} where b.id = $1`, [req.params.id]);
+  res.json({ booking: driverView(view) });
+}));
 
 bookingsRouter.post("/api/bookings/:id/paid", requireUser, h(async (req, res) => {
   const [own] = await query(

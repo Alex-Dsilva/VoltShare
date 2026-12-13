@@ -34,6 +34,10 @@ class FakeBackend {
 
   http.Response Function(http.Request)? onUpdateMe;
 
+  final tripBodies = <Map<String, dynamic>>[];
+  List<Map<String, dynamic>> crowdModes = [];
+  Map<String, dynamic> driverPaidBooking = bookingJson();
+
   int deleteMeCalls = 0;
   Completer<void>? deleteMeGate;
   http.Response Function(http.Request)? onDeleteMe;
@@ -72,6 +76,11 @@ class FakeBackend {
         if (onUpdateMe != null) return onUpdateMe!(r);
         profile = {...profile, ...jsonDecode(r.body) as Map<String, dynamic>};
         return jsonResponse(profile);
+      case 'POST /api/range/trips':
+        tripBodies.add(jsonDecode(r.body) as Map<String, dynamic>);
+        return jsonResponse({'id': 't1'}, 201);
+      case 'GET /api/range/crowd':
+        return jsonResponse({'ev_model': r.url.queryParameters['ev_model'], 'modes': crowdModes});
       case 'GET /api/ev/database':
         return jsonResponse({'vehicles': vehicles});
       case 'POST /api/hosts/onboard':
@@ -104,6 +113,9 @@ class FakeBackend {
         lastBookBody = jsonDecode(r.body) as Map<String, dynamic>;
         if (bookGate != null) await bookGate!.future;
         return onBook?.call(r) ?? jsonResponse({'booking': bookingJson(amountPaise: bookAmountPaise)}, 201);
+    }
+    if (r.method == 'POST' && r.url.path.endsWith('/driver-paid')) {
+      return jsonResponse({'booking': driverPaidBooking});
     }
     if (r.method == 'GET' && r.url.path.startsWith('/api/listings/') && listing != null) {
       return jsonResponse({...listing!, 'reports': reports});

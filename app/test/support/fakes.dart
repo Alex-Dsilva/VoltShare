@@ -115,6 +115,12 @@ class FakeLocation implements LocationService {
     calls++;
     return position;
   }
+
+  /// Push fixes into a screen that is tracking.
+  final fixes = StreamController<GpsFix>.broadcast();
+
+  @override
+  Stream<GpsFix> track({required String purpose}) => fixes.stream;
 }
 
 /// A listing as the API returns it.

@@ -24,57 +24,117 @@ class StationCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final badge = badgeStyle(listing.verificationBadge);
+    final muted = theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant);
     return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+              child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(child: Text(listing.title, style: theme.textTheme.titleMedium)),
-                  const SizedBox(width: 8),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: badge.color.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: badge.color),
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(color: scheme.primaryContainer, borderRadius: BorderRadius.circular(14)),
+                    child: Icon(serviceIcon(listing.services), size: 26, color: scheme.primary),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(listing.title, style: theme.textTheme.titleMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        if (listing.address.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(listing.address, style: muted, maxLines: 2, overflow: TextOverflow.ellipsis),
+                        ],
+                        const SizedBox(height: 6),
+                        _Status(open: listing.available),
+                      ],
                     ),
-                    child: Text(badge.label, style: theme.textTheme.labelSmall?.copyWith(color: badge.color)),
                   ),
                 ],
               ),
-              if (listing.address.isNotEmpty) ...[
-                const SizedBox(height: 4),
-                Text(listing.address, style: theme.textTheme.bodySmall),
-              ],
-              const SizedBox(height: 8),
-              Row(children: [
-                Icon(serviceIcon(listing.services), size: 24, color: theme.colorScheme.primary),
-                const SizedBox(width: 8),
-                Expanded(child: Text(ratesText(listing), style: theme.textTheme.bodyLarge)),
-              ]),
-              const SizedBox(height: 6),
-              Row(
+            ),
+            Divider(height: 1, indent: 16, endIndent: 16, color: scheme.outlineVariant),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (listing.distanceKm != null) ...[
-                    Text(Strings.kmAway(listing.distanceKm!), style: theme.textTheme.bodySmall),
-                    const SizedBox(width: 12),
-                  ],
-                  Text(Strings.reliablePercent((listing.reliabilityScore * 100).round()), style: theme.textTheme.bodySmall),
+                  Text(ratesText(listing), style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      _Pill(color: badge.strong ? scheme.primary : null, icon: badge.strong ? Icons.verified_outlined : null, child: Text(badge.label)),
+                      if (listing.distanceKm != null)
+                        _Pill(icon: Icons.near_me_outlined, child: Text(Strings.kmAway(listing.distanceKm!))),
+                      _Pill(icon: Icons.bolt, child: Text(Strings.reliablePercent((listing.reliabilityScore * 100).round()))),
+                    ],
+                  ),
                 ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
+    );
+  }
+}
+
+/// Live status, the first thing a driver checks: a coloured dot and a word.
+class _Status extends StatelessWidget {
+  const _Status({required this.open});
+
+  final bool open;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final color = open ? theme.colorScheme.primary : theme.colorScheme.onSurfaceVariant;
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+      const SizedBox(width: 6),
+      Text(open ? Strings.statusOpen : Strings.statusClosed,
+          style: theme.textTheme.labelMedium?.copyWith(color: color, fontWeight: FontWeight.w700)),
+    ]);
+  }
+}
+
+/// A small rounded tag. With [color] it is tinted (a trust badge); otherwise neutral.
+class _Pill extends StatelessWidget {
+  const _Pill({required this.child, this.icon, this.color});
+
+  final Widget child;
+  final IconData? icon;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final tint = color;
+    final fg = tint ?? theme.colorScheme.onSurfaceVariant;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: tint?.withValues(alpha: 0.12) ?? theme.colorScheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        if (icon != null) ...[Icon(icon, size: 14, color: fg), const SizedBox(width: 4)],
+        DefaultTextStyle.merge(style: theme.textTheme.labelMedium?.copyWith(color: fg, fontWeight: FontWeight.w700), child: child),
+      ]),
     );
   }
 }

@@ -7,6 +7,9 @@ import '../strings.dart';
 import '../util/errors.dart';
 import '../util/money.dart';
 import '../util/upi.dart';
+import '../widgets/contact_host.dart';
+import '../widgets/status_chip.dart';
+import 'pay_sheet.dart';
 
 String statusLabel(String status) => switch (status) {
       'CONFIRMED' => Strings.statusConfirmed,
@@ -33,6 +36,8 @@ class BookingsScreen extends StatefulWidget {
     required this.copy,
     this.now = DateTime.now,
     this.refresh,
+    this.onNavigate,
+    this.onCharge,
   });
 
   final ApiClient api;
@@ -44,6 +49,12 @@ class BookingsScreen extends StatefulWidget {
 
   /// Reload whenever this notifies (the shell pings it when the tab opens or a booking is made).
   final Listenable? refresh;
+
+  /// Turn-by-turn to the place; the button is hidden without it.
+  final void Function(Booking)? onNavigate;
+
+  /// The charging timer; the button is hidden without it.
+  final void Function(Booking)? onCharge;
 
   @override
   State<BookingsScreen> createState() => _BookingsScreenState();
@@ -147,6 +158,11 @@ class _BookingsScreenState extends State<BookingsScreen> {
     });
   }
 
+  Future<void> _openPayment(Booking b) async {
+    final updated = await showPaySheet(context, api: widget.api, booking: b, launch: widget.launch, copy: widget.copy);
+    if (updated != null) await _load();
+  }
+
   bool _upcoming(Booking b) => (b.status == 'CONFIRMED' || b.status == 'CHECKED_IN') && b.endAt.isAfter(widget.now());
 
   /// Check-in opens 30 minutes before the start and closes 15 minutes after (the server decides; this is the hint).
@@ -163,7 +179,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            padding: const EdgeInsets.fromLTRB(20, 12, 16, 4),
             child: Text(Strings.bookingsTitle, style: theme.textTheme.headlineSmall),
           ),
           Expanded(child: _body(theme)),
@@ -195,10 +211,13 @@ class _BookingsScreenState extends State<BookingsScreen> {
       onRefresh: _load,
       child: _bookings.isEmpty
           ? ListView(children: [
-              const Padding(padding: EdgeInsets.all(32), child: Text(Strings.noBookings, textAlign: TextAlign.center)),
+              const SizedBox(height: 64),
+              Icon(Icons.event_available_outlined, size: 64, color: theme.colorScheme.outline),
+              const Padding(padding: EdgeInsets.all(24), child: Text(Strings.noBookings, textAlign: TextAlign.center)),
             ])
           : ListView(
               physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.only(bottom: 16),
               children: [
                 if (upcoming.isNotEmpty) _header(theme, Strings.upcoming),
                 for (final b in upcoming) _card(theme, b),
@@ -209,63 +228,130 @@ class _BookingsScreenState extends State<BookingsScreen> {
     );
   }
 
-  Widget _header(ThemeData theme, String text) =>
-      Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 4), child: Text(text, style: theme.textTheme.titleMedium));
+  Widget _header(ThemeData theme, String text) => SectionLabel(text);
 
   Widget _card(ThemeData theme, Booking b) {
+    final scheme = theme.colorScheme;
     final busy = _busy.contains(b.id);
     final live = b.payment != null;
     final canPay = b.payment?.payeeVpa != null;
     final paid = b.paidConfirmedAt != null;
-    final when = DateFormat('EEE d MMM, h:mm a').format(b.startAt.toLocal());
+    final upcoming = _upcoming(b);
+    final when = '${DateFormat('EEE d MMM, h:mm a').format(b.startAt.toLocal())} – ${DateFormat('h:mm a').format(b.endAt.toLocal())}';
+    final statusColor = switch (b.status) {
+      'CONFIRMED' || 'CHECKED_IN' => scheme.primary,
+      'COMPLETED' => scheme.onSurface,
+      _ => null,
+    };
     return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(child: Text(b.listingTitle, style: theme.textTheme.titleMedium)),
-                Chip(label: Text(statusLabel(b.status))),
+                Container(
+                  width: 52,
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  decoration: BoxDecoration(color: scheme.primaryContainer, borderRadius: BorderRadius.circular(14)),
+                  child: Column(children: [
+                    Text(DateFormat('MMM').format(b.startAt.toLocal()).toUpperCase(),
+                        style: theme.textTheme.labelSmall?.copyWith(color: scheme.primary, fontWeight: FontWeight.w800)),
+                    Text(DateFormat('d').format(b.startAt.toLocal()),
+                        style: theme.textTheme.titleLarge?.copyWith(color: scheme.onSurface, fontWeight: FontWeight.w900)),
+                  ]),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(b.listingTitle, style: theme.textTheme.titleMedium),
+                    Text(when, style: theme.textTheme.bodyMedium),
+                    Text('${_serviceLabel(b.service)} · ${Strings.hoursText(b.durationHours)} · ${rupees(b.amountPaise)}',
+                        style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+                  ]),
+                ),
+                const SizedBox(width: 8),
+                StatusChip(statusLabel(b.status), color: statusColor),
               ],
             ),
-            Text('$when · ${Strings.hoursText(b.durationHours)}'),
-            Text('${_serviceLabel(b.service)} · ${rupees(b.amountPaise)}'),
-            if (b.listingAddress.isNotEmpty) Text(b.listingAddress, style: theme.textTheme.bodySmall),
-            if (live && b.hostPhone != null) Text(Strings.hostPhoneLabel(b.hostPhone!)),
-            if (live && !canPay && !paid) Text(Strings.hostNoUpi, style: theme.textTheme.bodySmall),
-            if (paid)
+            if (b.listingAddress.isNotEmpty || (live && b.hostPhone != null)) ...[
+              const SizedBox(height: 12),
+              Divider(height: 1, color: scheme.outlineVariant),
+              const SizedBox(height: 4),
+            ],
+            if (b.listingAddress.isNotEmpty) DetailRow(Icons.place_outlined, Text(b.listingAddress)),
+            if (live && b.hostPhone != null) DetailRow(Icons.call_outlined, Text(Strings.hostPhoneLabel(b.hostPhone!))),
+            if (live && !canPay && !paid)
+              Padding(padding: const EdgeInsets.only(top: 8), child: Text(Strings.hostNoUpi, style: theme.textTheme.bodySmall)),
+            // Payment state, tappable for the full payment step.
+            if (live && (canPay || paid))
               Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Row(children: [
-                  Icon(Icons.check_circle, size: 18, color: theme.colorScheme.primary),
-                  const SizedBox(width: 6),
-                  const Text(Strings.hostConfirmedPayment),
-                ]),
+                padding: const EdgeInsets.only(top: 12),
+                child: InkWell(
+                  key: const Key('open-payment'),
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: () => _openPayment(b),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: paid ? scheme.primaryContainer : scheme.surfaceContainer,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Row(children: [
+                      Icon(
+                        paid ? Icons.check_circle : (b.driverPaidAt != null ? Icons.hourglass_top : Icons.account_balance_wallet_outlined),
+                        size: 20,
+                        color: paid ? scheme.primary : scheme.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(paid
+                            ? Strings.hostConfirmedPayment
+                            : (b.driverPaidAt != null ? Strings.waitingForHost : Strings.unpaid)),
+                      ),
+                      const Icon(Icons.chevron_right),
+                    ]),
+                  ),
+                ),
               ),
             if (live || b.status == 'CONFIRMED')
               Padding(
-                padding: const EdgeInsets.only(top: 8),
+                padding: const EdgeInsets.only(top: 12),
                 child: Wrap(
                   spacing: 8,
-                  runSpacing: 4,
+                  runSpacing: 8,
                   children: [
-                    if (canPay && !paid)
+                    if (canPay && !paid && b.driverPaidAt == null)
                       FilledButton.icon(
                         key: const Key('pay-host'),
                         icon: const Icon(Icons.payments_outlined),
                         label: const Text(Strings.payHost),
                         onPressed: busy ? null : () => _pay(b),
                       ),
-                    if (canPay)
+                    if (canPay && !paid)
                       OutlinedButton(key: const Key('copy-upi'), onPressed: () => _copy(b), child: const Text(Strings.copyUpiId)),
                     if (b.status == 'CONFIRMED')
                       FilledButton.tonal(
                         key: const Key('check-in'),
                         onPressed: !busy && _inCheckInWindow(b) ? () => _checkIn(b) : null,
                         child: const Text(Strings.imHere),
+                      ),
+                    if (b.status == 'CHECKED_IN' && upcoming && widget.onCharge != null && b.service.offersCharging)
+                      FilledButton.icon(
+                        key: const Key('open-charging'),
+                        onPressed: () => widget.onCharge!(b),
+                        icon: const Icon(Icons.timer_outlined),
+                        label: const Text(Strings.openCharging),
+                      ),
+                    if (upcoming && widget.onNavigate != null)
+                      OutlinedButton.icon(
+                        key: const Key('navigate-booking'),
+                        onPressed: () => widget.onNavigate!(b),
+                        icon: const Icon(Icons.navigation_outlined),
+                        label: const Text(Strings.navigate),
                       ),
                     if (b.status == 'CONFIRMED' && !paid)
                       TextButton(
@@ -276,6 +362,10 @@ class _BookingsScreenState extends State<BookingsScreen> {
                   ],
                 ),
               ),
+            if (live && upcoming && b.hostPhone != null) ...[
+              const SizedBox(height: 10),
+              ContactHost(phone: b.hostPhone!, launch: widget.launch, message: Strings.whatsAppAboutBooking(b.listingTitle)),
+            ],
           ],
         ),
       ),

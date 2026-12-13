@@ -152,7 +152,7 @@ test("host bookings list shows the slot, vehicle and payment state", async () =>
   const l = await makeListing();
   const b = (await book("d1", l.id)).body.booking;
   const [row] = (await api("GET", "/api/hosts/bookings", { user: "host1" })).body.bookings;
-  assert.deepEqual(Object.keys(row).sort(), ["amount_paise", "end_at", "id", "listing_id", "listing_title", "paid_confirmed_at", "service_selected", "start_at", "status", "vehicle_reg"]);
+  assert.deepEqual(Object.keys(row).sort(), ["amount_paise", "driver_paid_at", "end_at", "id", "listing_id", "listing_title", "paid_confirmed_at", "service_selected", "start_at", "status", "vehicle_reg"]);
   assert.equal(row.id, b.id);
   assert.equal(row.status, "CONFIRMED");
 });
@@ -272,4 +272,21 @@ test("a driver's overnight pass is shown with the pass price in their bookings",
   const [mine] = (await api("GET", "/api/bookings/mine", { user: "d1" })).body.bookings;
   assert.equal(mine.service_selected, "OVERNIGHT");
   assert.equal(mine.payment.amount_paise, 25000);
+});
+
+test("the driver can say they paid; only they can, and the host still confirms", async () => {
+  const l = await makeListing();
+  const b = (await book("d1", l.id)).body.booking;
+  assert.equal(b.driver_paid_at, null);
+  assert.equal((await api("POST", `/api/bookings/${b.id}/driver-paid`, { user: "d2" })).status, 404);
+  const r = await api("POST", `/api/bookings/${b.id}/driver-paid`, { user: "d1" });
+  assert.equal(r.status, 200);
+  assert.ok(r.body.booking.driver_paid_at);
+  assert.equal(r.body.booking.paid_confirmed_at, null);
+  const host = (await api("GET", "/api/hosts/bookings", { user: "host1" })).body.bookings[0];
+  assert.ok(host.driver_paid_at);
+  await api("POST", `/api/bookings/${b.id}/cancel`, { user: "d1" });
+  const c = (await book("d1", l.id, { start_at: inMinutes(600) })).body.booking;
+  await api("POST", `/api/bookings/${c.id}/cancel`, { user: "d1" });
+  assert.equal((await api("POST", `/api/bookings/${c.id}/driver-paid`, { user: "d1" })).status, 409);
 });

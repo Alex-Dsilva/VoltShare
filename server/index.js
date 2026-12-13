@@ -11,6 +11,7 @@ import { bookingsRouter } from "./bookings.js";
 import { reportsRouter } from "./reports.js";
 import { meRouter } from "./me.js";
 import { uploadsRouter } from "./uploads.js";
+import { rangeRouter } from "./range.js";
 import { calculateDynamicPrice, PRICING_LIMITS } from "./pricingEngine.js";
 import { EV_CATEGORIES, EV_DATABASE, calculateChargingMetrics } from "./data/evDatabase.js";
 import { EV_PROFILES } from "./routingEngine.js";
@@ -33,6 +34,7 @@ app.use(bookingsRouter);
 app.use(reportsRouter);
 app.use(meRouter);
 app.use(uploadsRouter);
+app.use(rangeRouter);
 
 // Legal Agreement Documents
 const LEGAL_TEMPLATES = {
