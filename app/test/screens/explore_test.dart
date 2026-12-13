@@ -6,6 +6,7 @@ import 'package:amppark/strings.dart';
 import 'package:amppark/util/service_icons.dart';
 import 'package:amppark/widgets/listen_button.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
@@ -173,5 +174,16 @@ void main() {
     final server = _Server((r) => _ok([listingJson('a', 'Night place', overnight: 25000)]));
     await _pump(tester, server, FakeLocation(const LatLng(12.97, 77.59)));
     expect(find.text('₹35.00/hr charging + ₹25.00/hr parking · ₹250.00 overnight pass'), findsOneWidget);
+  });
+
+  testWidgets('the map view fills the screen under the floating header, with a pin per place', (tester) async {
+    final server = _Server((r) => _ok([listingJson('a', 'Alpha place'), listingJson('b', 'Beta place')]));
+    await _pump(tester, server, FakeLocation(const LatLng(12.97, 77.59)));
+    await tester.tap(find.byTooltip(Strings.showMap));
+    await tester.pump();
+    final screen = tester.getSize(find.byType(Scaffold));
+    expect(tester.getSize(find.byType(FlutterMap)), screen, reason: 'the header must not shrink the map');
+    expect(find.bySemanticsLabel('Alpha place'), findsOneWidget);
+    expect(find.bySemanticsLabel('Beta place'), findsOneWidget);
   });
 }

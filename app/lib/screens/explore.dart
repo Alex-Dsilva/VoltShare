@@ -154,15 +154,21 @@ class _ExploreScreenState extends State<ExploreScreen> {
       // Map-first, edge to edge, with the controls floating on a card above it.
       return Stack(children: [
         Positioned.fill(child: _body()),
-        SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-            child: Material(
-              color: Theme.of(context).colorScheme.surface,
-              elevation: 6,
-              shadowColor: Colors.black38,
-              borderRadius: BorderRadius.circular(20),
-              child: _header(),
+        // Positioned, so the header doesn't decide the Stack's size and the map fills the screen.
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+              child: Material(
+                color: Theme.of(context).colorScheme.surface,
+                elevation: 6,
+                shadowColor: Colors.black38,
+                borderRadius: BorderRadius.circular(20),
+                child: _header(),
+              ),
             ),
           ),
         ),
