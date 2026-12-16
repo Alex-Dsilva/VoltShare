@@ -142,7 +142,8 @@ class _StationScreenState extends State<StationScreen> {
                   Wrap(spacing: 8, runSpacing: 8, children: [
                     _Tag(text: badge.label, color: badgeColor),
                     _Tag(text: Strings.reliablePercent((_listing.reliabilityScore * 100).round()), icon: Icons.bolt),
-                    _Tag(text: _listing.socketType, icon: Icons.electrical_services),
+                    if (_listing.services.offersCharging && _listing.socketType != 'NONE')
+                      _Tag(text: _listing.socketType, icon: Icons.electrical_services),
                   ]),
                   if (_listing.address.isNotEmpty) ...[
                     const SizedBox(height: 12),
