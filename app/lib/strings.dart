@@ -1,6 +1,6 @@
 /// Every user-visible string lives here so a translation can replace this one file later.
 class Strings {
-  static const appName = 'AmpPark';
+  static const appName = 'VoltShare';
 
   // Sign-in
   static const signInTagline = 'Find and share EV charging and parking.';
@@ -111,12 +111,12 @@ class Strings {
 
   static const legalPlaceholder = 'PLACEHOLDER - NOT LEGAL ADVICE - REPLACE BEFORE LAUNCH';
   static const termsBody = '$legalPlaceholder\n\n'
-      'AmpPark connects people who need EV charging or parking with people who offer it. AmpPark is an intermediary: the host provides the socket or the space, the driver uses it, and AmpPark is not a party to that arrangement.\n\n'
+      'VoltShare connects people who need EV charging or parking with people who offer it. VoltShare is an intermediary: the host provides the socket or the space, the driver uses it, and VoltShare is not a party to that arrangement.\n\n'
       'Hosts are responsible for their premises, for the electrical safety of their socket, and for having the right to let the space and to allow charging from their electricity connection.\n\n'
-      'Drivers pay hosts directly by UPI. AmpPark does not handle the money and cannot refund it.\n\n'
+      'Drivers pay hosts directly by UPI. VoltShare does not handle the money and cannot refund it.\n\n'
       '(These terms are a draft and must be written and reviewed by a lawyer before launch.)';
   static const privacyBody = '$legalPlaceholder\n\n'
-      'AmpPark collects your Google account name and email, your location while you use the app, photos you upload of your socket or parking space, your vehicle registration number, your UPI ID and phone number if you give them, and your bookings and reports.\n\n'
+      'VoltShare collects your Google account name and email, your location while you use the app, photos you upload of your socket or parking space, your vehicle registration number, your UPI ID and phone number if you give them, and your bookings and reports.\n\n'
       'Hosts can see the vehicle registration number of drivers who book them. Drivers can see a host’s UPI ID and phone number only for a live booking.\n\n'
       'You can delete your account in the app. Your personal details are removed; bookings and reports stay, without your details, so other people’s history and station reliability keep working.\n\n'
       '(This policy is a draft and must be written and reviewed by a lawyer before launch.)';
@@ -211,7 +211,7 @@ class Strings {
 
   // Error messages (see util/errors.dart)
   static const errGeneric = 'Something went wrong. Please try again.';
-  static const errOffline = 'Can’t reach AmpPark. Check your connection and try again.';
+  static const errOffline = 'Can’t reach VoltShare. Check your connection and try again.';
   static const errUnauthorized = 'Your session has expired. Please sign in again.';
   static const errInvalidInput = 'Please check what you entered and try again.';
   static const errNotFound = 'We couldn’t find that. It may have been removed.';
@@ -233,8 +233,8 @@ class Strings {
   static const whatsAppHost = 'WhatsApp';
   static String couldNotOpen(String phone) => 'Couldn’t open the app. The host’s number is $phone';
   static const questionsContactHost = 'Questions? Contact the host';
-  static String whatsAppAboutBooking(String place) => 'Hi, I have an AmpPark booking at $place.';
-  static String whatsAppSocketDown(String place) => 'Hi, I’m at $place for my AmpPark booking and the socket is not working. Can you help?';
+  static String whatsAppAboutBooking(String place) => 'Hi, I have an VoltShare booking at $place.';
+  static String whatsAppSocketDown(String place) => 'Hi, I’m at $place for my VoltShare booking and the socket is not working. Can you help?';
 
   // Payment
   static const payTitle = 'Pay the host directly';
@@ -289,7 +289,7 @@ class Strings {
   static const basisRated = 'Based on the maker’s figure. Log a drive to make it yours.';
   static const basisThisDrive = 'Based mostly on this drive';
   static String basisYourDrives(int n) => 'Based on your $n drive${n == 1 ? '' : 's'}';
-  static String basisCrowd(int n) => 'Based on $n drives by AmpPark users with this EV';
+  static String basisCrowd(int n) => 'Based on $n drives by VoltShare users with this EV';
   static const batteryNow = 'Battery now';
   static const updateSocHint = 'Tap − each time your dashboard drops a percent.';
   static const kmDriven = 'km driven';

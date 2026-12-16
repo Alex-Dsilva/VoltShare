@@ -41,7 +41,7 @@ class GeolocatorLocationService implements LocationService {
       distanceFilter: 3,
       intervalDuration: const Duration(seconds: 1),
       foregroundNotificationConfig: ForegroundNotificationConfig(
-        notificationTitle: 'AmpPark',
+        notificationTitle: 'VoltShare',
         notificationText: purpose,
         enableWakeLock: true,
         setOngoing: true,
